@@ -27,7 +27,11 @@ La chat capisce già i comandi più comuni. Per conversare liberamente si può a
 
 ### Dal codice sorgente
 
-Con Python installato: `install.bat`, poi `start.bat`. Tutte le funzioni sono spiegate in [README.txt](README.txt). L'installatore si crea con `python installatore/crea.py`.
+**[Scarica il progetto in uno zip](https://github.com/giovannifiliberti05-create/fg-dj-studio/archive/refs/heads/main.zip)** (circa 1,5 MB, sempre aggiornato).
+
+Estrai tutto lo zip in una cartella. Con Python installato (consigliato 3.11) apri `install.bat`, poi `start.bat`. Per usare soltanto l'app è più semplice l'installatore qui sopra.
+
+Tutte le funzioni sono spiegate in [README.txt](README.txt). L'installatore si crea con `python installatore/crea.py`.
 
 ## English
 
@@ -52,7 +56,11 @@ The chat already understands the most common commands. For free conversation you
 
 ### From source
 
-With Python installed, run `install.bat`, then `start.bat`. All features are described in [README.txt](README.txt) (in Italian). To build the installer: `python installatore/crea.py`.
+**[Download the project as a zip](https://github.com/giovannifiliberti05-create/fg-dj-studio/archive/refs/heads/main.zip)** (about 1.5 MB, always up to date).
+
+Extract the whole zip to a folder. With Python installed (3.11 recommended), run `install.bat`, then `start.bat`. If you only want to use the app, the installer above is easier.
+
+All features are described in [README.txt](README.txt) (in Italian). To build the installer: `python installatore/crea.py`.
 
 ## Foto / Screenshots
 
