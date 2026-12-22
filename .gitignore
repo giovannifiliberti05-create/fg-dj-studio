@@ -1,0 +1,13 @@
+# Si carica solo quello che è elencato qui: musica, libreria, memoria,
+# impostazioni e modelli restano sul PC.
+/*
+!/.gitignore
+!/*.py
+!/*.bat
+!/README.txt
+!/README.md
+!/requirements.txt
+!/assets/
+!/installatore/
+/installatore/pronti/
+__pycache__/
