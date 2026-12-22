@@ -6,3 +6,4 @@ soundfile>=0.12
 librosa>=0.10.2
 mutagen>=1.47
 demucs>=4.0.1
+certifi

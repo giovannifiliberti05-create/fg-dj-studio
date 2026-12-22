@@ -8,6 +8,7 @@ import ctypes
 import hashlib
 import json
 import re
+import ssl
 import subprocess
 import sys
 import threading
@@ -51,11 +52,25 @@ def base_url():
     return f"https://github.com/{UPDATE_REPO}/releases/latest/download/"
 
 
+def _trusted():
+    """Certificati di Windows più quelli dell'app: i primi a volte mancano."""
+    context = ssl.create_default_context()
+
+    try:
+        import certifi
+        context.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass
+    return context
+
+
 def _open(address, timeout):
     request = urllib.request.Request(
         address, headers={"User-Agent": "FG-DJ-STUDIO"}
     )
-    return urllib.request.urlopen(request, timeout=timeout)
+    return urllib.request.urlopen(
+        request, timeout=timeout, context=_trusted()
+    )
 
 
 def find_update():
