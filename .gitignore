@@ -6,9 +6,9 @@
 !/*.bat
 !/README.txt
 !/README.md
-!/README.it.md
 !/requirements.txt
 !/assets/
+!/foto/
 !/installatore/
 /installatore/pronti/
 __pycache__/
