@@ -21,6 +21,10 @@ Serve Windows 10 o 11 a 64 bit. Quando esce una versione nuova, l'app avvisa da 
 
 La chat capisce già i comandi più comuni. Per conversare liberamente si può aggiungere un modello AI gratuito: menu Start, **Installa chat AI** (scarica circa 5-6 GB).
 
+### Guida
+
+**[Come funziona FG DJ STUDIO](GUIDA.md)**: primo avvio, Auto DJ, scalette, chat e problemi comuni.
+
 ### Dal codice sorgente
 
 Con Python installato: `install.bat`, poi `start.bat`. Tutte le funzioni sono spiegate in [README.txt](README.txt). L'installatore si crea con `python installatore/crea.py`.
@@ -41,6 +45,10 @@ The app's interface and chat are in Italian.
 Requires 64-bit Windows 10 or 11. The app tells you when a new version is available.
 
 The chat already understands the most common commands. For free conversation you can add a free AI model: Start menu, **Installa chat AI** (downloads about 5-6 GB).
+
+### Guide
+
+**[How FG DJ STUDIO works](GUIDE.md)**: first start, Auto DJ, setlists, chat and common problems.
 
 ### From source
 
