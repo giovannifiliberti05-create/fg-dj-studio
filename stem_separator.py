@@ -20,7 +20,7 @@ from pathlib import Path
 import soundfile as sf
 
 from percorsi import DATA_DIR
-from sistema import LOW_PRIORITY, MAC, kill_tree, quiet
+from sistema import LOW_PRIORITY, MAC, kill_tree, quiet, to_wav
 
 
 STEM_NAMES = ("vocals", "drums", "bass", "other")
@@ -165,13 +165,7 @@ class StemSeparator:
             # Formato che soundfile non legge (m4a): ci pensa Demucs.
             target.unlink(missing_ok=True)
 
-            if MAC and subprocess.run(
-                ["/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI24",
-                 str(source), str(target)],
-                capture_output=True, check=False
-            ).returncode == 0:
-                return target
-            return source
+            return target if to_wav(source, target) else source
 
         return target
 

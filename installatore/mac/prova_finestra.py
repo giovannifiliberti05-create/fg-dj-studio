@@ -33,8 +33,7 @@ def cut():
         if part.height() < needed.height():
             found.append(("basso", part.text()[:30]))
         if isinstance(part, QPushButton) and (
-            part.fontMetrics().horizontalAdvance(part.text())
-            > part.width() - 6
+            part.sizeHint().width() > part.width()
         ):
             found.append(("stretto", part.text()[:30]))
     return found

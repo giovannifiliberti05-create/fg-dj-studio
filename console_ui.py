@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 
 import theme
 
-from sistema import MAC
+from sistema import MAC, STEM_WIDTH
 
 from console_widgets import (
     DualWave, ElidedLabel, JogWheel, Knob, Meter, TrackTable, WaveformWidget,
@@ -82,7 +82,7 @@ class StemPanel(QWidget):
             mute = QPushButton(STEM_LABELS[stem])
             mute.setObjectName("stemPad")
             mute.setCheckable(True)
-            mute.setFixedWidth(70)
+            mute.setFixedWidth(STEM_WIDTH)
             mute.setToolTip("Accende o spegne questa parte del brano")
 
             slider = QSlider(Qt.Orientation.Horizontal)

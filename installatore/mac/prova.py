@@ -56,6 +56,9 @@ for file, bpm in zip(files, (124, 126)):
     library.update_analysis(track["id"], result)
     print("  bpm", result["bpm"], "tonalità", result.get("key"))
     assert abs(result["bpm"] - bpm) < 1, "tempo sbagliato"
+    # La cassa cade a ogni multiplo del beat, il piatto a metà.
+    place = result["grid"]["first_downbeat"] * bpm / 60 % 1
+    assert min(place, 1 - place) < 0.15, "griglia fuori dalla cassa"
 
 analysis.finish()
 print("PROVA RIUSCITA")

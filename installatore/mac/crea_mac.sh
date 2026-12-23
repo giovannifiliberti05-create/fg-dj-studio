@@ -22,7 +22,7 @@ PY="$RISORSE/python/bin/python3"
 for f in "$SORGENTE"/*.py; do
     case "$(basename "$f")" in dj_visuals.py|stem_worker.py) ;; *) cp "$f" "$RISORSE/app/" ;; esac
 done
-cp "$SORGENTE/assets/logo.png" "$SORGENTE/assets/logo.ico" "$RISORSE/app/assets/"
+cp "$SORGENTE/assets/logo.png" "$SORGENTE/assets/logo.ico" "$SORGENTE"/assets/freccia*.png "$RISORSE/app/assets/"
 echo "Versione installata: i dati stanno in un'altra cartella." > "$RISORSE/app/installato.txt"
 
 # Modello che separa i brani

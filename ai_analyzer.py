@@ -170,6 +170,25 @@ def fit_phase(onset, frame_rate, bpm):
     return float(offsets[best] / frame_rate), contrast
 
 
+def kick_ratio(drums, sr, bpm, first_beat):
+    """
+    Quanto la cassa è più forte a metà fra due beat che sui beat. Sopra 1
+    la griglia segue il piatto in levare invece della cassa.
+    """
+    low = sosfilt(butter(4, 130, "lowpass", fs=sr, output="sos"), drums)
+    level = librosa.feature.rms(
+        y=low.astype(np.float32), hop_length=HOP, frame_length=1024
+    )[0]
+    attack = np.maximum(0, np.diff(level, prepend=level[:1]))
+    beat = 60.0 / bpm
+    beats = np.arange(first_beat, len(drums) / sr - beat, beat)
+    on, half = (
+        _per_slot(attack, sr / HOP, beats + shift).mean()
+        for shift in (0.0, beat / 2)
+    )
+    return float(half / (on + 1e-9))
+
+
 def grid_drift(onset, frame_rate, bpm, first_beat):
     """
     Scarto massimo (secondi) della griglia tra le varie parti del brano.
@@ -385,6 +404,11 @@ def analyze_track(file_path, stems=None):
 
     bpm = estimate_tempo(onset, frame_rate, initial)
     first_beat, contrast = fit_phase(onset, frame_rate, bpm)
+
+    # Solo con la batteria isolata: il basso in levare trarrebbe in inganno.
+    if use_drums and kick_ratio(drums, sr, bpm, first_beat) > 2.0:
+        first_beat = (first_beat + 30.0 / bpm) % (60.0 / bpm)
+
     drift = grid_drift(onset, frame_rate, bpm, first_beat)
 
     beat_length = 60.0 / bpm

@@ -1,8 +1,10 @@
 """Colori e foglio di stile di FG DJ STUDIO, presi dal logo."""
 
+from pathlib import Path
+
 from PySide6.QtGui import QColor
 
-from sistema import FONT, MONO
+from sistema import FONT, MAC, MONO
 
 
 BLACK = "#07050c"
@@ -211,3 +213,12 @@ QScrollBar::handle {{
 QScrollBar::handle:hover {{ background: {PURPLE}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 """.replace("background: #44376191; ", "")
+
+if MAC:
+    # Lo stile del Mac disegna la freccia dei menu come un puntino.
+    ARROW = (Path(__file__).resolve().parent / "assets/freccia.png").as_posix()
+    STYLE += f"""
+QPushButton::menu-indicator {{
+    image: url("{ARROW}"); width: 8px; height: 5px; right: 6px;
+}}
+"""
