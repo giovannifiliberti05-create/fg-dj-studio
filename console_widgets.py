@@ -111,6 +111,8 @@ class DualWave(QWidget):
     """
 
     SPAN = 9.0    # secondi visibili
+    # A ogni fotogramma: chi si muove con la musica si aggiorna insieme.
+    frame = Signal()
 
     def __init__(self, engine, parent=None):
         super().__init__(parent)
@@ -119,14 +121,20 @@ class DualWave(QWidget):
         self._maps = [(None, None), (None, None)]
         # Posizione e istante dell'ultimo cambiamento, per muoversi fluide.
         self._seen = [(0.0, 0.0), (0.0, 0.0)]
+        # Posizioni da disegnare e istante in cui sono state calcolate.
+        self.heads = [0.0, 0.0]
+        self._clock = time.perf_counter()
+        self._tables = [None, None]
         self._drawn = None
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setMinimumHeight(60)
         self.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         self.timer = QTimer(self)
+        self.timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.timer.timeout.connect(self.tick)
-        self.timer.start(33)
+        self.timer.start(16)
 
     def sizeHint(self):
         return QSize(900, 118)
@@ -136,21 +144,32 @@ class DualWave(QWidget):
         self._drawn = None
 
     def tick(self):
-        if not self.isVisible():
+        now = time.perf_counter()
+        passed, self._clock = now - self._clock, now
+
+        for deck in (0, 1):
+            self.heads[deck] = self._follow(deck, now, passed)
+
+        if not self.isVisible() or self.window().isMinimized():
             return
 
+        self.frame.emit()
         state = (
-            tuple(self.engine.positions), tuple(self.engine.playing),
+            tuple(self.heads), tuple(self.engine.playing),
             self.width(), self.height()
         )
 
-        if state != self._drawn or any(self.engine.playing):
+        if state != self._drawn:
             self._drawn = state
             self.update()
 
-    def _position(self, deck):
-        """Posizione stimata: l'audio avanza a blocchi, il disegno no."""
-        now, value = time.perf_counter(), float(self.engine.positions[deck])
+    def _follow(self, deck, now, passed):
+        """
+        Posizione da disegnare. L'audio avanza a blocchi, anche di un decimo
+        di secondo: qui si scorre in modo continuo e si corregge piano la
+        differenza. I salti veri (loop, spostamenti) si seguono subito.
+        """
+        value = float(self.engine.positions[deck])
 
         if value != self._seen[deck][0]:
             self._seen[deck] = (value, now)
@@ -158,8 +177,11 @@ class DualWave(QWidget):
         if not self.engine.playing[deck] or self.engine.monitor:
             return value
 
-        late = min(0.03, now - self._seen[deck][1])
-        return value + late * self.engine.playback_rates[deck]
+        rate = self.engine.playback_rates[deck]
+        target = value + min(0.15, now - self._seen[deck][1]) * rate
+        head = self.heads[deck] + passed * rate
+        error = target - head
+        return target if abs(error) > 0.12 else head + 0.1 * error
 
     def _beats(self, deck, first, last):
         grid = self.engine.grids[deck]
@@ -177,59 +199,101 @@ class DualWave(QWidget):
         stop = min(start + 80, math.floor(beats.beat(last)) + 1)
         return [(n, beats.time(n)) for n in range(start, stop)]
 
-    def _lane(self, deck, width, height):
-        lane = np.full((height, width), 0x0A0711, dtype=np.uint32)
+    def _table(self, deck, height, scale):
+        """
+        Colonne già colorate per ogni coppia di altezze (brano, batteria):
+        a ogni fotogramma basta copiarle.
+        """
+        if self._tables[deck] is None or self._tables[deck][0] != (
+            height, scale
+        ):
+            distance = np.abs(np.arange(height) - (height - 1) / 2)
+            size = height // 2 + 1
+            table = np.full((size, size, height), 0xFF0A0711, np.uint32)
+            color = _rgb(theme.DECK_COLORS[deck].darker(165))
+            bright = _rgb(theme.DECK_BRIGHT[deck])
+
+            for level in range(1, size):
+                table[level, :, distance < level] = 0xFF000000 | color
+            for level in range(1, size):
+                table[:, level, distance < level] = 0xFF000000 | bright
+
+            self._tables[deck] = ((height, scale), table)
+
+        return self._tables[deck][1]
+
+    def _lane(self, deck, width, height, scale):
+        """Una riga dell'immagine per ogni colonna dello schermo."""
         detail = self.details[deck]
         rate = float(self.engine.playback_rates[deck]) or 1.0
         step = self.SPAN / width * rate
-        position = self._position(deck)
-        moments = position + (np.arange(width) - width // 2) * step
+        # Le colonne cadono sempre negli stessi punti del brano: scorrendo,
+        # l'onda si sposta senza tremolare.
+        first = int(round(self.heads[deck] / step)) - width // 2
+        table = self._table(deck, height, scale)
+        levels = np.zeros((2, width), dtype=np.intp)
 
-        marks = [
-            (int(round((moment - position) / step)) + width // 2, number % 4)
-            for number, moment in self._beats(deck, moments[0], moments[-1])
-        ]
-        marks = [mark for mark in marks if 0 <= mark[0] < width]
+        if detail is not None:
+            index = (
+                (first + np.arange(width)) * (step * DETAIL_RATE)
+            ).astype(np.intp)
+            start, stop = np.searchsorted(index, (0, detail.shape[1]))
 
-        for column, beat in marks:
-            lane[:, column] = 0x241C36 if beat else 0x5B4A7D
+            if first < 0:
+                # Verso zero l'arrotondamento prende anche i tempi negativi.
+                start = max(start, min(width, -first))
 
-        if detail is None:
-            return lane
-
-        index = (moments * DETAIL_RATE).astype(int)
-        inside = (index >= 0) & (index < detail.shape[1])
-        index = np.clip(index, 0, detail.shape[1] - 1)
-        distance = np.abs(np.arange(height) - (height - 1) / 2)[:, None]
-        half = (height - 14) / 2 / 255.0
-        color, bright = theme.DECK_COLORS[deck], theme.DECK_BRIGHT[deck]
-
-        for row, shade in ((0, color.darker(165)), (1, bright)):
-            level = detail[row][index] * inside * half
-            if row:
+            if stop > start:
+                half = (height - 14 * scale) / 2 / 255.0
+                part = detail[:, index[start:stop]] * half
                 # I colpi di batteria spiccano al centro.
-                level = level * 0.8
-            lane[(distance <= level) & (level > 0.5)] = _rgb(shade)
+                part[1] *= 0.8
+                levels[:, start:stop] = np.clip(
+                    np.rint(part), 0, table.shape[0] - 1
+                )
 
-        # Tacche ai bordi, sempre visibili: più alte sul primo beat.
-        for column, beat in marks:
-            size = 3 if beat else 7
-            tone = 0x8A7AAE if beat else 0xFFFFFF
-            for edge in (slice(0, size), slice(height - size, height)):
-                lane[edge, column:column + (1 if beat else 2)] = tone
+        lane = table[levels[0], levels[1]]
+        thin = max(1, int(scale))
+
+        for number, moment in self._beats(
+            deck, first * step, (first + width) * step
+        ):
+            column = int(round(moment / step)) - first
+
+            if not 0 <= column < width:
+                continue
+
+            beat = number % 4
+            tall = levels[:, column].max()
+            edge = max(0, height // 2 - int(tall))
+            line = lane[column:column + thin]
+            shade = 0xFF241C36 if beat else 0xFF5B4A7D
+            line[:, :edge] = line[:, height - edge:] = shade
+            # Tacche ai bordi, sempre visibili: più alte sul primo beat.
+            size = int((3 if beat else 7) * scale)
+            tone = 0xFF8A7AAE if beat else 0xFFFFFFFF
+            line = lane[column:column + (thin if beat else 2 * thin)]
+            line[:, :size] = line[:, height - size:] = tone
 
         return lane
 
     def paintEvent(self, event):
         width, height = self.width(), self.height()
-        half = (height - 2) // 2
-        image = np.zeros((height, width), dtype=np.uint32)
-        image[:half] = self._lane(0, width, half)
-        image[height - half:] = self._lane(1, width, half)
+        # Sugli schermi ad alta densità si disegna ogni punto vero.
+        scale = self.devicePixelRatioF()
+        wide, tall = round(width * scale), round(height * scale)
+        half = (tall - round(2 * scale)) // 2
+        # Pixel opachi (0xFF): altrimenti sul Mac traspare lo sfondo della
+        # finestra, bianco con il tema chiaro.
+        image = np.full((tall, wide), 0xFF000000, dtype=np.uint32)
+        image[:half] = self._lane(0, wide, half, scale).T
+        image[tall - half:] = self._lane(1, wide, half, scale).T
+        picture = QImage(
+            image.data, wide, tall, wide * 4, QImage.Format.Format_RGB32
+        )
+        picture.setDevicePixelRatio(scale)
         painter = QPainter(self)
-        painter.drawImage(0, 0, QImage(
-            image.data, width, height, width * 4, QImage.Format.Format_RGB32
-        ))
+        painter.drawImage(0, 0, picture)
         center = width / 2
         glow = QLinearGradient(center - 14, 0, center + 14, 0)
         glow.setColorAt(0.0, QColor(157, 31, 255, 0))
@@ -342,6 +406,7 @@ class JogWheel(QWidget):
         self.duration = 0.0
         self.playing = False
         self._base = None
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setMinimumSize(118, 118)
         self.setMaximumSize(190, 190)
         self.setSizePolicy(
@@ -354,6 +419,7 @@ class JogWheel(QWidget):
     def set_playing(self, playing):
         if playing != self.playing:
             self.playing = bool(playing)
+            self._base = None
             self.update()
 
     def set_position(self, position, duration):
@@ -369,9 +435,11 @@ class JogWheel(QWidget):
         return min(self.width(), self.height()) / 2 - 4
 
     def _draw_base(self):
-        """Vinile fermo: solchi e riflesso non cambiano mentre gira."""
-        self._base = QPixmap(self.size())
-        self._base.fill(Qt.GlobalColor.transparent)
+        """Tutto quello che non cambia mentre gira."""
+        scale = self.devicePixelRatioF()
+        self._base = QPixmap(self.size() * scale)
+        self._base.setDevicePixelRatio(scale)
+        self._base.fill(QColor(theme.PANEL))
         painter = QPainter(self._base)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         center = QPointF(self.width() / 2, self.height() / 2)
@@ -400,10 +468,35 @@ class JogWheel(QWidget):
         painter.setPen(pen)
         painter.drawArc(area, 110 * 16, 34 * 16)
         painter.drawArc(area, 290 * 16, 34 * 16)
+
+        # Anello di sfondo ed etichetta al centro.
+        radius = self._radius()
+        color = theme.DECK_COLORS[self.deck]
+        painter.setPen(QPen(QColor("#2e2540"), 4))
+        painter.drawEllipse(center, radius, radius)
+        label = radius * 0.36
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color if self.playing else color.darker(230))
+        painter.drawEllipse(center, label, label)
+        painter.setPen(QColor(
+            "#07050c" if self.deck and self.playing else "white"
+        ))
+        font = QFont(theme.FONT)
+        font.setPixelSize(max(12, int(radius * 0.36)))
+        font.setWeight(QFont.Weight.Black)
+        font.setItalic(True)
+        painter.setFont(font)
+        painter.drawText(
+            QRectF(center.x() - label, center.y() - label,
+                   2 * label, 2 * label),
+            Qt.AlignmentFlag.AlignCenter, "FG"
+        )
         painter.end()
 
     def paintEvent(self, event):
-        if self._base is None:
+        if self._base is None or (
+            self._base.devicePixelRatio() != self.devicePixelRatioF()
+        ):
             self._draw_base()
 
         painter = QPainter(self)
@@ -416,9 +509,6 @@ class JogWheel(QWidget):
         ring = QRectF(
             center.x() - radius, center.y() - radius, 2 * radius, 2 * radius
         )
-        painter.setPen(QPen(QColor("#2e2540"), 4))
-        painter.drawEllipse(ring)
-
         if self.duration > 0:
             painter.setPen(QPen(color, 4))
             share = min(1.0, self.position / self.duration)
@@ -431,24 +521,6 @@ class JogWheel(QWidget):
         painter.setPen(QPen(theme.DECK_BRIGHT[self.deck], 3))
         painter.drawLine(QPointF(0, -radius * 0.42), QPointF(0, -radius * 0.84))
         painter.restore()
-
-        label = radius * 0.36
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(color if self.playing else color.darker(230))
-        painter.drawEllipse(center, label, label)
-        painter.setPen(QColor(
-            "#07050c" if self.deck and self.playing else "white"
-        ))
-        font = QFont("Segoe UI")
-        font.setPixelSize(max(12, int(radius * 0.36)))
-        font.setWeight(QFont.Weight.Black)
-        font.setItalic(True)
-        painter.setFont(font)
-        painter.drawText(
-            QRectF(center.x() - label, center.y() - label,
-                   2 * label, 2 * label),
-            Qt.AlignmentFlag.AlignCenter, "FG"
-        )
         painter.end()
 
 
@@ -527,7 +599,7 @@ class Knob(QWidget):
         )
         painter.restore()
         painter.setPen(QColor(theme.MUTED))
-        font = QFont("Segoe UI")
+        font = QFont(theme.FONT)
         font.setPixelSize(9)
         font.setBold(True)
         painter.setFont(font)
@@ -546,6 +618,8 @@ class Meter(QWidget):
         # Senza deck è quello generale, orizzontale.
         self.deck = deck
         self.level = 0.0
+        self._clock = time.perf_counter()
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
 
         if deck is None:
             self.setFixedSize(120, 10)
@@ -556,7 +630,9 @@ class Meter(QWidget):
     def set_level(self, peak):
         # In decibel da -40 a 0; scende piano, come le lancette vere.
         value = max(0.0, 1 + 20 * math.log10(max(peak, 1e-4)) / 40)
-        value = max(value, self.level - 0.12)
+        now = time.perf_counter()
+        value = max(value, self.level - 1.2 * (now - self._clock))
+        self._clock = now
 
         if abs(value - self.level) > 0.004:
             self.level = value
@@ -564,6 +640,7 @@ class Meter(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(theme.PANEL))
         across = self.deck is None
         length = self.width() if across else self.height()
         count = length // 4

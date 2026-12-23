@@ -1,6 +1,8 @@
+import tempfile
 import threading
 from collections import deque
 from math import gcd
+from pathlib import Path
 
 import numpy as np
 import sounddevice as sd
@@ -10,6 +12,7 @@ from scipy.signal import butter, resample_poly, sosfilt
 
 from beat_tracker import BeatMap
 from performance import Source, build_layer, build_touch
+from sistema import LATENCY, to_wav
 from transitions import (
     INCOMING_AT, NEUTRAL, SHOWS, STYLES, TempoRide, automate
 )
@@ -413,7 +416,7 @@ class AudioEngine:
                 blocksize=self.block_size,
                 channels=self.channels,
                 dtype="float32",
-                latency="high",
+                latency=LATENCY,
                 callback=self._audio_callback
             )
             self.stream.start()
@@ -434,10 +437,21 @@ class AudioEngine:
 
         return np.ascontiguousarray(audio, dtype=np.float32)
 
+    @staticmethod
+    def _read_file(file_path):
+        try:
+            return sf.read(str(file_path), dtype="float32", always_2d=True)
+        except sf.LibsndfileError:
+            # Formato che soundfile non legge (m4a).
+            with tempfile.TemporaryDirectory() as folder:
+                wav = Path(folder) / "brano.wav"
+
+                if not to_wav(file_path, wav):
+                    raise
+                return sf.read(str(wav), dtype="float32", always_2d=True)
+
     def _load_audio_file(self, file_path):
-        audio, source_rate = sf.read(
-            str(file_path), dtype="float32", always_2d=True
-        )
+        audio, source_rate = self._read_file(file_path)
         audio = self._ensure_stereo(audio)
 
         if len(audio) == 0:

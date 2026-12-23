@@ -1,11 +1,13 @@
 """
 Crea l'installatore completo, l'aggiornamento leggero e la loro descrizione.
 
-    python installatore/crea.py ["Novità di questa versione"] [--leggero]
+    python installatore/crea.py ["Novità di questa versione"] [--leggero] [--mac]
 
 Prima si cambia il numero in versione.py. "--leggero" non rifà quello
 completo (serve quando librerie e modello sono gli stessi) e lascia nella
-descrizione quello già creato. Non pubblica niente.
+descrizione quello già creato. "--mac" fa arrivare l'avviso anche a chi usa
+il Mac: solo se nella stessa release si carica il .dmg con questo numero di
+versione. Non pubblica niente.
 """
 
 import hashlib
@@ -130,6 +132,10 @@ def main():
         result["completo"] = old["completo"]
     else:
         result["completo"] = package(FULL, False, version, folder)
+
+    if "--mac" in options:
+        # Sul Mac l'app avvisa e apre la pagina: niente file da controllare.
+        result["mac"] = {"versione": version, "novita": news}
 
     described.write_text(
         json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8"

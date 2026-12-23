@@ -20,6 +20,7 @@ from pathlib import Path
 import soundfile as sf
 
 from percorsi import DATA_DIR
+from sistema import LOW_PRIORITY, MAC, kill_tree, quiet, to_wav
 
 
 STEM_NAMES = ("vocals", "drums", "bass", "other")
@@ -32,18 +33,7 @@ class SeparationCancelled(Exception):
 
 def kill_process(process):
     """Chiude un processo avviato dall'app, figli compresi."""
-    if process.poll() is not None:
-        return
-
-    if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-            capture_output=True,
-            check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
-    else:
-        process.kill()
+    kill_tree(process)
 
 
 class StemSeparator:
@@ -174,7 +164,8 @@ class StemSeparator:
         except (RuntimeError, OSError):
             # Formato che soundfile non legge (m4a): ci pensa Demucs.
             target.unlink(missing_ok=True)
-            return source
+
+            return target if to_wav(source, target) else source
 
         return target
 
@@ -193,21 +184,18 @@ class StemSeparator:
             os.environ,
             OMP_NUM_THREADS=threads,
             MKL_NUM_THREADS=threads,
-            PYTHONIOENCODING="utf-8"
+            PYTHONIOENCODING="utf-8",
+            # Sul Mac: ciò che la GPU non sa fare lo fa il processore.
+            PYTORCH_ENABLE_MPS_FALLBACK="1"
         )
-        flags = (
-            getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-        )
-
         process = subprocess.Popen(
-            command,
+            quiet(command),
             env=environment,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             bufsize=0,
-            creationflags=flags
+            creationflags=LOW_PRIORITY
         )
         self._process = process
 
@@ -298,7 +286,12 @@ class StemSeparator:
 
             try:
                 audio_path = self._write_input(source, work)
-                devices = ["cuda", "cpu"] if self.uses_gpu() else ["cpu"]
+                devices = ["cpu"]
+
+                if MAC:
+                    devices.insert(0, "mps")
+                elif self.uses_gpu():
+                    devices.insert(0, "cuda")
 
                 for device in devices:
                     try:

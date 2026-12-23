@@ -1,6 +1,10 @@
 """Colori e foglio di stile di FG DJ STUDIO, presi dal logo."""
 
+from pathlib import Path
+
 from PySide6.QtGui import QColor
+
+from sistema import FONT, MAC, MONO
 
 
 BLACK = "#07050c"
@@ -20,7 +24,7 @@ DECK_COLORS = (QColor(PURPLE), QColor("#dcd4ea"))
 DECK_BRIGHT = (QColor("#e0b3ff"), QColor("#ffffff"))
 
 STYLE = f"""
-* {{ font-family: "Segoe UI"; font-size: 12px; }}
+* {{ font-family: "{FONT}"; font-size: 12px; }}
 QMainWindow, QWidget {{ background-color: {BLACK}; color: {WHITE}; }}
 QLabel, QCheckBox, QSlider {{ background-color: transparent; }}
 QToolTip {{
@@ -44,7 +48,7 @@ QFrame#topBar QWidget, QFrame#strip QWidget {{
 
 QLabel#wordmark {{ font-size: 21px; font-weight: 900; font-style: italic; }}
 QLabel#statusLabel {{ color: {BRIGHT}; font-weight: bold; }}
-QLabel#clock {{ font-family: Consolas; font-size: 17px; color: {WHITE}; }}
+QLabel#clock {{ font-family: {MONO}; font-size: 17px; color: {WHITE}; }}
 QLabel#caption {{ color: {MUTED}; font-size: 9px; font-weight: bold; }}
 QLabel#sectionTitle {{
     color: {BRIGHT}; font-size: 14px; font-weight: 900;
@@ -59,7 +63,7 @@ QLabel#artistName {{ color: {MUTED}; }}
 QLabel#bpm {{ font-size: 21px; font-weight: 900; color: {BRIGHT}; }}
 QLabel#bpmB {{ font-size: 21px; font-weight: 900; color: {WHITE}; }}
 QLabel#keyLabel {{ color: {GREEN}; font-weight: bold; }}
-QLabel#timeLabel {{ font-family: Consolas; font-size: 13px; }}
+QLabel#timeLabel {{ font-family: {MONO}; font-size: 13px; }}
 QLabel#deckStatus {{ color: {MUTED}; font-size: 9px; font-weight: bold; }}
 QLabel#styleNote {{ color: {AMBER}; }}
 QCheckBox#styleCheck {{ font-weight: bold; spacing: 9px; }}
@@ -209,3 +213,12 @@ QScrollBar::handle {{
 QScrollBar::handle:hover {{ background: {PURPLE}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 """.replace("background: #44376191; ", "")
+
+if MAC:
+    # Lo stile del Mac disegna la freccia dei menu come un puntino.
+    ARROW = (Path(__file__).resolve().parent / "assets/freccia.png").as_posix()
+    STYLE += f"""
+QPushButton::menu-indicator {{
+    image: url("{ARROW}"); width: 8px; height: 5px; right: 6px;
+}}
+"""

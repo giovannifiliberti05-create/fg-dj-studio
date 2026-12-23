@@ -1,0 +1,15 @@
+FG DJ STUDIO PER MAC (versione di prova)
+Serve un Mac con Apple Silicon (M1 o successivo) e macOS 13 o successivo.
+
+INSTALLARE
+1. Trascina FG DJ STUDIO nella cartella Applicazioni.
+2. Aprilo. La prima volta il Mac lo blocca, perché l'app non è firmata.
+3. Vai in Impostazioni di Sistema, Privacy e sicurezza, scorri in basso e
+   premi "Apri comunque".
+
+CHAT AI (facoltativa)
+Apri "Installa chat AI": scarica circa 4 GB. Se viene bloccato, vale lo
+stesso passaggio del punto 3.
+
+I tuoi dati stanno in Libreria/Application Support/FG DJ STUDIO, nella tua
+cartella Inizio.

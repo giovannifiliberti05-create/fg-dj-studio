@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 
 from percorsi import DATA_DIR
+from sistema import MAC, NO_WINDOW, kill_tree
 
 
 SERVER = "http://127.0.0.1:11434"
@@ -164,7 +165,7 @@ class BrainError(Exception):
 class Brain:
 
     def __init__(self, server=None, model=None):
-        self.program = BUNDLED_DIR / "ollama.exe"
+        self.program = BUNDLED_DIR / ("ollama" if MAC else "ollama.exe")
         self.bundled = server is None and self.program.is_file()
         self.server = server or (
             "http://" + BUNDLED_HOST if self.bundled else SERVER
@@ -223,7 +224,7 @@ class Brain:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                creationflags=NO_WINDOW
             )
         except OSError:
             return
@@ -241,13 +242,8 @@ class Brain:
         process = self.process
 
         if process and process.poll() is None:
-            # /T chiude anche il processo figlio che tiene il modello.
-            subprocess.run(
-                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                capture_output=True,
-                check=False,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            )
+            # Chiude anche il processo figlio che tiene il modello.
+            kill_tree(process)
 
     def check(self):
         """Cerca il server e sceglie il modello. Da usare in un thread."""

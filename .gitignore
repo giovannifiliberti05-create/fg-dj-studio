@@ -12,5 +12,7 @@
 !/assets/
 !/foto/
 !/installatore/
+!/.github/
 /installatore/pronti/
 __pycache__/
+/costruzione/
