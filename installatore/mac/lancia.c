@@ -9,6 +9,8 @@
 int main(void) {
     char raw[PATH_MAX], self[PATH_MAX], root[PATH_MAX];
     char app[PATH_MAX + 32], python[PATH_MAX + 32], model[PATH_MAX + 32];
+    char cache[PATH_MAX + 64];
+    const char *home = getenv("HOME");
     uint32_t size = sizeof(raw);
 
     if (_NSGetExecutablePath(raw, &size) || !realpath(raw, self)) return 1;
@@ -21,6 +23,9 @@ int main(void) {
     setenv("PYTHONNOUSERSITE", "1", 1);
     /* Scrivere dentro l'app ne romperebbe la firma. */
     setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
+    /* Anche librosa salva codice compilato: lo mette nella cache utente. */
+    snprintf(cache, sizeof(cache), "%s/Library/Caches/FG DJ STUDIO", home ? home : "/tmp");
+    setenv("NUMBA_CACHE_DIR", cache, 1);
     unsetenv("PYTHONHOME");
     unsetenv("PYTHONPATH");
 

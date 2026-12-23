@@ -30,6 +30,8 @@ TORCH_HOME="$RISORSE/app/modello" "$PY" -c "from demucs.pretrained import get_mo
 
 # Parti che non servono
 rm -rf "$RISORSE/python/share" "$RISORSE/python/include"
+QT="$("$PY" -c 'import os, PySide6; print(os.path.dirname(PySide6.__file__))')"
+rm -rf "$QT"/*.app "$QT/Qt/qml" "$QT/Qt/translations" "$QT/Qt/libexec" "$QT/include" "$QT/typesystems" "$QT/glue"
 find "$RISORSE/python" -type d \( -name tests -o -name test \) -path "*/numba/*" -prune -exec rm -rf {} +
 "$PY" -m compileall -q "$RISORSE/app" || true
 
