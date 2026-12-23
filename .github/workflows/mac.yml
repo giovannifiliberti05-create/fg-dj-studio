@@ -1,0 +1,43 @@
+name: App per Mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crea:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crea l'app
+        run: bash installatore/mac/crea_mac.sh "$RUNNER_TEMP/fgdj"
+      - name: Separa e analizza due suoni di prova
+        env:
+          FGDJ_DATI: ${{ runner.temp }}/dati
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          R="$RUNNER_TEMP/fgdj/FG DJ STUDIO.app/Contents/Resources"
+          cd "$R/app"
+          TORCH_HOME="$R/app/modello" ../python/bin/python3 "$GITHUB_WORKSPACE/installatore/mac/prova.py" "$RUNNER_TEMP/suoni"
+      - name: Apre l'app e fa una foto
+        env:
+          FGDJ_DATI: ${{ runner.temp }}/dati
+        run: |
+          "$RUNNER_TEMP/fgdj/FG DJ STUDIO.app/Contents/MacOS/FG DJ STUDIO" > app.txt 2>&1 < /dev/null &
+          PID=$!
+          sleep 30
+          screencapture -x "$RUNNER_TEMP/fgdj/schermo.png" || true
+          cat app.txt
+          kill -0 $PID
+          kill $PID
+          codesign --verify "$RUNNER_TEMP/fgdj/FG DJ STUDIO.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FG-DJ-STUDIO-Mac
+          path: |
+            ${{ runner.temp }}/fgdj/FG-DJ-STUDIO-Mac.dmg
+            ${{ runner.temp }}/fgdj/schermo.png
+          retention-days: 14
