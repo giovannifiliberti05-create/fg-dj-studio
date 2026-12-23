@@ -52,7 +52,8 @@ for file, bpm in zip(files, (124, 126)):
     print(file.name, "separato in", round(time.time() - start), "s", levels)
     assert levels["drums"] > 0.05, "batteria muta"
     result = analysis.analyze(file, stems)
-    result = result.get("analysis", result)
+    library.update_stems(track["id"], stems)
+    library.update_analysis(track["id"], result)
     print("  bpm", result["bpm"], "tonalità", result.get("key"))
     assert abs(result["bpm"] - bpm) < 1, "tempo sbagliato"
 
