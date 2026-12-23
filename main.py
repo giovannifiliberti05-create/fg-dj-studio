@@ -2041,7 +2041,6 @@ class MainWindow(
                 "-" + self.format_time(duration - position)
             )
             panel.waveform.set_position(position, duration)
-            panel.vinyl.set_position(position, duration)
 
             is_playing = bool(self.engine.playing[deck])
             panel.set_playing(is_playing)

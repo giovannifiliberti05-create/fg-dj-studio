@@ -371,6 +371,7 @@ class ConsoleUI:
         root.addWidget(self.waves, 2)
         root.addLayout(self._decks_row(), 0)
         root.addWidget(self._strip())
+        self.waves.frame.connect(self.animate)
 
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -691,18 +692,28 @@ class ConsoleUI:
             return
         self.load_selected(1 if busy[0] else 0)
 
+    def animate(self):
+        """A ogni fotogramma: piatti e livelli, insieme alle onde."""
+        engine = self.engine
+        levels, engine.levels = engine.levels, [0.0, 0.0, 0.0]
+
+        for deck, panel in enumerate((self.deck_a, self.deck_b)):
+            panel.vinyl.set_position(
+                self.waves.heads[deck], engine.get_duration(deck)
+            )
+            self.meters[deck].set_level(levels[deck])
+
+        self.master_meter.set_level(levels[2])
+
     def update_console(self):
-        """Dieci volte al secondo: manopole, livelli e pulsanti."""
+        """Dieci volte al secondo: manopole e pulsanti."""
         engine = self.engine
 
         for deck, panel in enumerate((self.deck_a, self.deck_b)):
             panel.refresh()
             for band, knob in self.knobs[deck].items():
                 knob.set_value(int(round(engine.eq[deck][band] * 100)))
-            self.meters[deck].set_level(engine.levels[deck])
 
-        self.master_meter.set_level(engine.levels[2])
-        engine.levels = [0.0, 0.0, 0.0]
         self.auto_button.setChecked(self.auto_dj or self.resume_auto)
         now = time.strftime("%H:%M")
 

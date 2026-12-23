@@ -5,6 +5,9 @@ import time
 
 sys.path.insert(0, ".")
 
+import numpy as np
+
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 
 import main
@@ -22,6 +25,17 @@ def wait(seconds):
     while time.time() < end or window.load_workers:
         app.processEvents()
         time.sleep(0.01)
+
+
+def see_through():
+    """Pixel trasparenti: con il tema chiaro del Mac diventano bianchi."""
+    image = QImage(
+        window.size(), QImage.Format.Format_ARGB32_Premultiplied
+    )
+    image.fill(0)
+    window.render(image)
+    pixels = np.frombuffer(image.constBits(), np.uint8)
+    return int((pixels[3::4] < 255).sum())
 
 
 def cut():
@@ -58,6 +72,7 @@ for width, height in ((1545, 950), (1280, 720)):
         wait(0.3)
         window.grab().save(f"{out}/{width}_{index}.png")
         print(width, index, (window.width(), window.height()), cut())
+        assert not see_through(), "la finestra lascia vedere lo sfondo"
 
 window.close()
 print("FINESTRA RIUSCITA")
