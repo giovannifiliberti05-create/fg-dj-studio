@@ -13,10 +13,11 @@ PYTHON_URL="https://github.com/astral-sh/python-build-standalone/releases/downlo
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$RISORSE/app/assets"
 
-# Python e librerie
+# Python e librerie. I file compilati si creano alla fine, tutti insieme.
+export PYTHONDONTWRITEBYTECODE=1
 curl -fsSL --retry 3 "$PYTHON_URL" | tar -xz -C "$RISORSE"
 PY="$RISORSE/python/bin/python3"
-"$PY" -m pip install --quiet --disable-pip-version-check -r "$QUI/requisiti.txt"
+"$PY" -m pip install --quiet --no-compile --disable-pip-version-check -r "$QUI/requisiti.txt"
 
 # Programma: solo questi file, mai dati personali
 for f in "$SORGENTE"/*.py; do
@@ -33,7 +34,15 @@ rm -rf "$RISORSE/python/share" "$RISORSE/python/include"
 QT="$("$PY" -c 'import os, PySide6; print(os.path.dirname(PySide6.__file__))')"
 rm -rf "$QT"/*.app "$QT/Qt/qml" "$QT/Qt/translations" "$QT/Qt/libexec" "$QT/include" "$QT/typesystems" "$QT/glue"
 find "$RISORSE/python" -type d \( -name tests -o -name test \) -path "*/numba/*" -prune -exec rm -rf {} +
-"$PY" -m compileall -q "$RISORSE/app" || true
+
+# I comandi delle librerie e i file compilati contengono la cartella di chi
+# costruisce, quindi il suo nome utente: via i primi, accorciata nei secondi.
+find "$RISORSE/python/bin" ! -type d \( ! -name "python*" -o -name "*-config" \) -delete
+find "$RISORSE" -type d -name __pycache__ -prune -exec rm -rf {} +
+"$PY" -m compileall -q -j 0 -s "$RISORSE" "$RISORSE" >/dev/null || true
+if LC_ALL=C /usr/bin/grep -rlaF "$LAVORO/" "$APP"; then
+    echo "Questi file contengono la cartella di costruzione"; exit 1
+fi
 
 # Icona
 ICONE="$LAVORO/logo.iconset"
@@ -65,7 +74,7 @@ P
 # Firma locale, gratuita: senza, Apple Silicon non avvia l'app.
 find "$RISORSE/python" -type f \( -name "*.so" -o -name "*.dylib" \) -print0 | xargs -0 -n 50 codesign --force -s - 2>/dev/null
 codesign --force --deep -s - "$APP"
-codesign --verify "$APP" && echo "firma locale ok"
+codesign --verify --deep --strict "$APP" && echo "firma locale ok"
 
 # Immagine da scaricare
 DISCO="$LAVORO/disco"
