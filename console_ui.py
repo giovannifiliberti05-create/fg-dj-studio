@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
 
 import theme
 
+from sistema import MAC
+
 from console_widgets import (
     DualWave, ElidedLabel, JogWheel, Knob, Meter, TrackTable, WaveformWidget,
     symbol
@@ -778,7 +780,12 @@ class ConsoleUI:
         )
         delete.clicked.connect(lambda: self.ask_delete_tracks())
         tools.addWidget(delete)
-        key = QShortcut(QKeySequence.StandardKey.Delete, self.track_list)
+        # Sui portatili Mac il tasto per cancellare è Backspace.
+        key = QShortcut(
+            QKeySequence(Qt.Key.Key_Backspace) if MAC
+            else QKeySequence(QKeySequence.StandardKey.Delete),
+            self.track_list
+        )
         key.setContext(Qt.ShortcutContext.WidgetShortcut)
         key.activated.connect(self.ask_delete_tracks)
 

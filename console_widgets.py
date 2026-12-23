@@ -439,7 +439,7 @@ class JogWheel(QWidget):
         painter.setPen(QColor(
             "#07050c" if self.deck and self.playing else "white"
         ))
-        font = QFont("Segoe UI")
+        font = QFont(theme.FONT)
         font.setPixelSize(max(12, int(radius * 0.36)))
         font.setWeight(QFont.Weight.Black)
         font.setItalic(True)
@@ -527,7 +527,7 @@ class Knob(QWidget):
         )
         painter.restore()
         painter.setPen(QColor(theme.MUTED))
-        font = QFont("Segoe UI")
+        font = QFont(theme.FONT)
         font.setPixelSize(9)
         font.setBold(True)
         painter.setFont(font)

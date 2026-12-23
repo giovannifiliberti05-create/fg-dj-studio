@@ -24,6 +24,7 @@ from console_ui import APP_NAME, ASSETS, ConsoleUI, app_icon
 from console_widgets import SORT_ROLE, TrackItem
 from dj_memory import DJMemory
 from set_tools import SetTools
+from sistema import MAC
 from analysis_process import AnalysisCancelled, AnalysisProcess
 from music_library import MusicLibrary
 from live_show import LiveShow
@@ -1915,7 +1916,9 @@ class MainWindow(
             text = (
                 "Modello AI non attivo: funzionano i comandi. Per "
                 "conversare " + (
-                    "apri «Installa chat AI» dal menu Start" if INSTALLED
+                    "apri «Installa chat AI», nella finestra da cui hai "
+                    "copiato l'app" if MAC
+                    else "apri «Installa chat AI» dal menu Start" if INSTALLED
                     else "esegui install_ai.bat"
                 )
             )

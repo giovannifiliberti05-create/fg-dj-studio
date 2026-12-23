@@ -5,6 +5,7 @@ aggiornamenti e disinstallazione non toccano. Altrimenti stanno qui.
 """
 
 import os
+import sys
 
 from pathlib import Path
 
@@ -18,6 +19,8 @@ def _data_dir():
 
     if chosen:
         return Path(chosen)
+    if INSTALLED and sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/FG DJ STUDIO"
     if INSTALLED:
         base = os.environ.get("LOCALAPPDATA")
         return (

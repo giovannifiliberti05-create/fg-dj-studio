@@ -14,10 +14,12 @@ import sys
 import threading
 import urllib.request
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMessageBox, QProgressDialog
 
 from percorsi import DATA_DIR, INSTALLED
+from sistema import MAC
 from versione import RUNTIME, UPDATE_REPO, VERSION
 
 
@@ -78,10 +80,19 @@ def find_update():
     with _open(base_url() + MANIFEST, 15) as answer:
         data = json.loads(answer.read(MAX_MANIFEST).decode("utf-8"))
 
+    if MAC:
+        data = data.get("mac")
+
+        # Versioni uscite solo per Windows.
+        if not data:
+            return None
+
     version = data["versione"]
 
     if number(version) <= number(VERSION):
         return None
+    if MAC:
+        return {"version": version, "news": str(data.get("novita", ""))}
 
     package = data["app" if data["motore"] == RUNTIME else "completo"]
     name, digest = str(package["file"]), str(package["sha256"]).lower()
@@ -200,21 +211,30 @@ class Updater(QObject):
 
     def propose(self):
         update = self.update
-        size = max(1, round(update["size"] / 1e6))
         box = QMessageBox(self.window)
         box.setWindowTitle("Aggiornamento")
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(
             f"È uscita la versione {update['version']} (tu hai la {VERSION})."
             + (f"\n\n{update['news']}" if update["news"] else "")
-            + f"\n\nSi scaricano circa {size} MB, poi l'app si riavvia. "
-            "Libreria e scalette restano come sono."
+            + (
+                "\n\nSi apre la pagina per scaricarla: chiudi l'app e "
+                "trascina quella nuova in Applicazioni. "
+                if MAC else
+                f"\n\nSi scaricano circa {max(1, round(update['size'] / 1e6))}"
+                " MB, poi l'app si riavvia. "
+            )
+            + "Libreria e scalette restano come sono."
         )
         now = box.addButton("Aggiorna ora", QMessageBox.ButtonRole.AcceptRole)
         box.addButton("Più tardi", QMessageBox.ButtonRole.RejectRole)
         box.exec()
 
-        if box.clickedButton() is now:
+        if box.clickedButton() is now and MAC:
+            QDesktopServices.openUrl(QUrl(
+                f"https://github.com/{UPDATE_REPO}/releases/latest"
+            ))
+        elif box.clickedButton() is now:
             self.begin()
 
     def begin(self):

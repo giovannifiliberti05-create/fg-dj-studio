@@ -14,6 +14,7 @@ import threading
 
 from pathlib import Path
 
+from sistema import LOW_PRIORITY, quiet
 from stem_separator import kill_process
 
 
@@ -39,7 +40,7 @@ class AnalysisProcess:
             OPENBLAS_NUM_THREADS="2"
         )
         self._process = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve())],
+            quiet([sys.executable, str(Path(__file__).resolve())]),
             env=environment,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -47,10 +48,7 @@ class AnalysisProcess:
             text=True,
             encoding="ascii",
             errors="replace",
-            creationflags=(
-                getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-            )
+            creationflags=LOW_PRIORITY
         )
 
     def analyze(self, path, stems=None):

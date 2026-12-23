@@ -1,0 +1,78 @@
+#!/bin/bash
+# Crea FG DJ STUDIO.app e il file .dmg. Da eseguire su un Mac Apple Silicon.
+set -euo pipefail
+QUI="$(cd "$(dirname "$0")" && pwd)"
+SORGENTE="$(cd "$QUI/../.." && pwd)"
+LAVORO="${1:-$SORGENTE/costruzione}"
+APP="$LAVORO/FG DJ STUDIO.app"
+RISORSE="$APP/Contents/Resources"
+VERSIONE="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$SORGENTE/versione.py")"
+PYTHON_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-aarch64-apple-darwin-install_only.tar.gz"
+
+[ "$(uname -m)" = arm64 ] || { echo "Serve un Mac Apple Silicon"; exit 1; }
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$RISORSE/app/assets"
+
+# Python e librerie
+curl -fsSL --retry 3 "$PYTHON_URL" | tar -xz -C "$RISORSE"
+PY="$RISORSE/python/bin/python3"
+"$PY" -m pip install --quiet --disable-pip-version-check -r "$QUI/requisiti.txt"
+
+# Programma: solo questi file, mai dati personali
+for f in "$SORGENTE"/*.py; do
+    case "$(basename "$f")" in dj_visuals.py|stem_worker.py) ;; *) cp "$f" "$RISORSE/app/" ;; esac
+done
+cp "$SORGENTE/assets/logo.png" "$SORGENTE/assets/logo.ico" "$RISORSE/app/assets/"
+echo "Versione installata: i dati stanno in un'altra cartella." > "$RISORSE/app/installato.txt"
+
+# Modello che separa i brani
+TORCH_HOME="$RISORSE/app/modello" "$PY" -c "from demucs.pretrained import get_model; get_model('htdemucs')"
+
+# Parti che non servono
+rm -rf "$RISORSE/python/share" "$RISORSE/python/include"
+find "$RISORSE/python" -type d \( -name tests -o -name test \) -path "*/numba/*" -prune -exec rm -rf {} +
+"$PY" -m compileall -q "$RISORSE/app" || true
+
+# Icona
+ICONE="$LAVORO/logo.iconset"
+mkdir -p "$ICONE"
+for n in 16 32 128 256 512; do
+    sips -z $n $n "$SORGENTE/assets/logo.png" --out "$ICONE/icon_${n}x${n}.png" >/dev/null
+    sips -z $((n * 2)) $((n * 2)) "$SORGENTE/assets/logo.png" --out "$ICONE/icon_${n}x${n}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONE" -o "$RISORSE/logo.icns"
+
+clang -O2 -arch arm64 -mmacosx-version-min=13.0 "$QUI/lancia.c" -o "$APP/Contents/MacOS/FG DJ STUDIO"
+cat > "$APP/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>FG DJ STUDIO</string>
+<key>CFBundleDisplayName</key><string>FG DJ STUDIO</string>
+<key>CFBundleIdentifier</key><string>studio.fgdj.app</string>
+<key>CFBundleExecutable</key><string>FG DJ STUDIO</string>
+<key>CFBundleIconFile</key><string>logo</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$VERSIONE</string>
+<key>CFBundleVersion</key><string>$VERSIONE</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+P
+
+# Firma locale, gratuita: senza, Apple Silicon non avvia l'app.
+find "$RISORSE/python" -type f \( -name "*.so" -o -name "*.dylib" \) -print0 | xargs -0 -n 50 codesign --force -s - 2>/dev/null
+codesign --force --deep -s - "$APP"
+codesign --verify "$APP" && echo "firma locale ok"
+
+# Immagine da scaricare
+DISCO="$LAVORO/disco"
+rm -rf "$DISCO"; mkdir -p "$DISCO"
+ditto "$APP" "$DISCO/FG DJ STUDIO.app"
+ln -s /Applications "$DISCO/Applicazioni"
+cp "$QUI/LEGGIMI.txt" "$DISCO/"
+cp "$QUI/Installa chat AI.command" "$DISCO/"
+chmod +x "$DISCO/Installa chat AI.command"
+hdiutil create -quiet -ov -volname "FG DJ STUDIO" -srcfolder "$DISCO" -format UDZO "$LAVORO/FG-DJ-STUDIO-Mac.dmg"
+rm -rf "$DISCO"
+du -sh "$APP" "$LAVORO/FG-DJ-STUDIO-Mac.dmg"
