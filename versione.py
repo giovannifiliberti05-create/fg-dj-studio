@@ -1,6 +1,6 @@
 """Numero di versione e posto da cui arrivano gli aggiornamenti."""
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 # Cambia solo quando cambia la cartella "python" (librerie, modello): chi ha
 # un numero diverso scarica l'installatore completo, non quello leggero.
