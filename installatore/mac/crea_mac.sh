@@ -76,14 +76,16 @@ find "$RISORSE/python" -type f \( -name "*.so" -o -name "*.dylib" \) -print0 | x
 codesign --force --deep -s - "$APP"
 codesign --verify --deep --strict "$APP" && echo "firma locale ok"
 
-# Immagine da scaricare
-DISCO="$LAVORO/disco"
-rm -rf "$DISCO"; mkdir -p "$DISCO"
-ditto "$APP" "$DISCO/FG DJ STUDIO.app"
-ln -s /Applications "$DISCO/Applicazioni"
-cp "$QUI/LEGGIMI.txt" "$DISCO/"
-cp "$QUI/Installa chat AI.command" "$DISCO/"
-chmod +x "$DISCO/Installa chat AI.command"
-hdiutil create -quiet -ov -volname "FG DJ STUDIO" -srcfolder "$DISCO" -format UDZO "$LAVORO/FG-DJ-STUDIO-Mac.dmg"
-rm -rf "$DISCO"
+# Immagine da scaricare: finestra con freccia e istruzioni. dmgbuild serve
+# solo qui e resta nella cartella di lavoro, fuori dall'app.
+STRUMENTI="$LAVORO/strumenti"
+"$PY" -m pip install --quiet --disable-pip-version-check --no-compile --upgrade \
+    --target "$STRUMENTI" dmgbuild==1.6.5 ds_store==1.3.1 mac_alias==2.2.2
+"$PY" "$QUI/sfondo.py" "$STRUMENTI"
+chmod +x "$QUI/Installa chat AI.command"
+rm -f "$LAVORO/FG-DJ-STUDIO-Mac.dmg"
+PYTHONPATH="$STRUMENTI" "$PY" -m dmgbuild -s "$QUI/finestra.py" \
+    -D app="$APP" -D qui="$QUI" -D sfondo="$STRUMENTI/sfondo.png" \
+    "FG DJ STUDIO" "$LAVORO/FG-DJ-STUDIO-Mac.dmg" >/dev/null
+codesign --verify --deep --strict "$APP"
 du -sh "$APP" "$LAVORO/FG-DJ-STUDIO-Mac.dmg"
