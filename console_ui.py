@@ -472,6 +472,12 @@ class ConsoleUI:
         self.master_volume.valueChanged.connect(
             lambda value: self.engine.set_master_volume(value / 100)
         )
+        self.output_button = small_button(
+            "USCITA AUDIO", "Dove mandare il suono: cuffie, casse, console…"
+        )
+        menu = QMenu(self.output_button)
+        menu.aboutToShow.connect(self.fill_output_menu)
+        self.output_button.setMenu(menu)
         self.master_meter = Meter()
         master = QVBoxLayout()
         master.setSpacing(3)
@@ -487,6 +493,7 @@ class ConsoleUI:
         layout.addWidget(name)
         layout.addWidget(self.status_label, 1)
         layout.addLayout(progress)
+        layout.addWidget(self.output_button)
         layout.addWidget(caption("MASTER"))
         layout.addLayout(master)
         layout.addSpacing(6)

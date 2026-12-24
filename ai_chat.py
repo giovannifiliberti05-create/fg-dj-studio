@@ -36,7 +36,8 @@ HELP = (
     "taglio secco, riverbero, spinback, gate, salita con rumore, cambio "
     "graduale di tempo, cambio di tonalità, scratch, finto drop, sfida di "
     "batterie, voce in loop, voce tagliuzzata, assaggio del ritornello, "
-    "tensione e drop, rewind. «non usare il taglio secco nelle transizioni» lo "
+    "tensione e drop, rewind, voce nuova sulla vecchia base, ponte di ritmo, "
+    "sospensione. «non usare il taglio secco nelle transizioni» lo "
     "toglie "
     "dalle scelte\n"
     "• Fantasia: «più creativo», «transizioni da spettacolo», «transizioni "
@@ -82,6 +83,11 @@ STEMS = {
 }
 
 STYLE_WORDS = (
+    ("voice_first", r"\bvoce nuova sulla (vecchia )?base|"
+                    r"\bnuov[ao] (cantante|voce) (prima|sulla|sopra)"),
+    ("genre_bridge", r"\bponte (di ritmo|ritmico|(tra|fra) (i )?generi)|"
+                     r"\bcambio di genere"),
+    ("suspend", r"\bsospension\w*|\bsospes[aeio]\b|\bnote ferme"),
     ("fake_drop", r"\bfint[oi] drop|\bdrop fint[oi]|\bfake drop"),
     ("drum_battle", r"\b(sfida|battaglia) (di |delle |tra le )?batteri\w*|"
                     r"\bdrum battle"),
@@ -1382,7 +1388,9 @@ class AIChat(OrderPhrases):
         )
 
         if has(r"\b(mashup|remix\w*)\b") or (
-            voice_on_base and has(r"\bbase\b")
+            voice_on_base and has(r"\bbase\b") and not has(
+                r"\bvoce nuova sulla (vecchia )?base"
+            )
         ):
             if self._any(text, OFF):
                 return do("mashup_off")
@@ -1421,7 +1429,9 @@ class AIChat(OrderPhrases):
             r"\bdoppio filtro|\bbotta e risposta|\btaglio secco|"
             r"\bspinback|\bbackspin|\bgate\b|\briser\b|\briverbero lungo|"
             r"\bscratch\w*|\brewind|\bfint[oi] drop|\bdrop fint[oi]|"
-            r"\bsfida di batteri\w*|\bcambi\w* (di |la )?tonalita"
+            r"\bsfida di batteri\w*|\bcambi\w* (di |la )?tonalita|"
+            r"\bponte (di ritmo|ritmico|(tra|fra) (i )?generi)|"
+            r"\bvoce nuova sulla (vecchia )?base|\bsospension\w*"
         )
 
         if about_mix and has(r"\bspesso\b|\bfrequen\w*|piu corti|prima\b"):

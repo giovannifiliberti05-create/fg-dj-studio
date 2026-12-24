@@ -50,7 +50,10 @@ STYLES = {
     "vocal_tease": "Assaggio del ritornello",
     "chop_drop": "Voce tagliuzzata e drop",
     "tempo_morph": "Batteria che cambia tempo",
-    "rewind": "Rewind e ripartenza"
+    "rewind": "Rewind e ripartenza",
+    "voice_first": "Voce nuova sulla vecchia base",
+    "genre_bridge": "Ponte di ritmo tra generi",
+    "suspend": "Sospensione (note ferme nell'aria)"
 }
 
 # Spiegazione breve, per le impostazioni.
@@ -98,16 +101,36 @@ STYLE_HINTS = {
     "tempo_morph": "Resta una batteria che accelera o rallenta fino al "
                    "tempo del nuovo brano. Per tempi diversi.",
     "rewind": "Il disco torna indietro come alle serate, un attimo di vuoto "
-              "e si riparte. Per tempi diversi."
+              "e si riparte. Per tempi diversi.",
+    "voice_first": "Il nuovo cantante entra sul ritmo che stai già ballando, "
+                   "poi gli arriva sotto la sua base.",
+    "genre_bridge": "Una batteria rimontata dai due brani passa dal ritmo di "
+                    "un genere a quello dell'altro. Per generi diversi.",
+    "suspend": "Il ritmo si ferma, restano le note sospese dei due brani e "
+               "la voce nuova, poi si riparte. Unisce qualsiasi cosa."
 }
 
 # Passaggi in più fasi, con voci e batterie rimontate dal campionatore
 # (performance.py). I primi richiedono tempi simili, gli altri no.
 SYNC_SHOWS = (
-    "mash_build", "drum_battle", "fake_drop", "vocal_loop", "vocal_tease"
+    "mash_build", "drum_battle", "fake_drop", "vocal_loop", "vocal_tease",
+    "voice_first"
 )
-FREE_SHOWS = ("chop_drop", "tempo_morph", "rewind")
+FREE_SHOWS = (
+    "chop_drop", "tempo_morph", "rewind", "genre_bridge", "suspend"
+)
 SHOWS = SYNC_SHOWS + FREE_SHOWS
+
+# Come si arriva al drop: beat di vuoto prima del colpo. Cambiarli rende
+# diverso lo stesso passaggio; che cosa si sente lo decide performance.py.
+ENDINGS = {
+    "roll": 1.0,     # rullata, vuoto e botta
+    "voice": 2.0,    # tace tutto, resta una frase della voce nuova
+    "fill": 0.0,     # stacco di batteria, senza vuoto
+    "echo": 1.0,     # l'ultimo colpo si perde nell'eco
+    "stop": 2.0,     # il vinile si ferma e riparte l'altro
+    "clean": 0.0     # nessun effetto: si gira e il nuovo è già lì
+}
 
 # Stili che l'Auto DJ usa se l'utente non sceglie diversamente.
 DEFAULT_STYLES = frozenset(STYLES) - {"brake", "crossfade"}
@@ -120,7 +143,7 @@ BLENDS = (
 
 # Stili che lavorano sulle singole parti: servono gli stem di entrambi.
 # Riescono anche campionando il brano intero, senza stem.
-WHOLE_SHOWS = ("chop_drop", "rewind")
+WHOLE_SHOWS = ("chop_drop", "rewind", "suspend")
 STEM_ONLY = ("stem_swap", "drum_swap", "acapella_out") + tuple(
     style for style in SHOWS if style not in WHOLE_SHOWS
 )
@@ -131,7 +154,8 @@ INCOMING_AT = {
     "acapella_out": 0.5, "cut": 0.5,
     "reverb_out": 0.5, "spinback": 0.5, "gate": 0.5, "riser": 0.5,
     "tempo_ride": 0.5, "scratch": 0.5,
-    "chop_drop": 0.75, "tempo_morph": 0.75, "rewind": 0.75
+    "chop_drop": 0.75, "tempo_morph": 0.75, "rewind": 0.75,
+    "genre_bridge": 0.75, "suspend": 0.75
 }
 
 # Punto (0..1) in cui il brano entrante prende il comando.
@@ -139,7 +163,7 @@ SWAP_AT = {
     "stem_swap": 0.5, "bass_swap": 0.5, "filter": 0.5, "dual_filter": 0.5,
     "double_drop": 0.5, "drum_swap": 0.75, "call_response": 0.0,
     "mash_build": 0.75, "drum_battle": 0.75, "fake_drop": 0.75,
-    "vocal_loop": 0.75, "vocal_tease": 0.75
+    "vocal_loop": 0.75, "vocal_tease": 0.75, "voice_first": 0.75
 }
 
 
@@ -528,10 +552,33 @@ def _on(now, at, width=0.06):
     return ramp(now, at - width, at)
 
 
-def _show_ending(a, b, now, drop):
+def _gap(plan):
+    """Beat di vuoto prima del drop, secondo il finale scelto."""
+    return ENDINGS.get(plan.get("ending"), 1.0)
+
+
+def tension(plan):
+    """
+    Da quanti beat prima del drop tacciono (batteria, basso). Rullata e
+    stacco ne prendono il posto; negli altri finali si suona fino al vuoto.
+    """
+    kind = plan.get("ending", "roll")
+    if kind == "roll":
+        return 4.0, 4.0
+    return (4.0 if kind == "fill" else _gap(plan)), _gap(plan)
+
+
+def _thin(plan):
+    """Quanto si assottiglia il suono prima del drop."""
+    return 1.0 if plan.get("ending", "roll") == "roll" else 0.5
+
+
+def _show_ending(a, b, now, drop, plan):
     """Nel vuoto prima del drop tacciono i deck: parla il campionatore."""
-    a["gain"] *= 1.0 - _on(now, drop - 1)
-    b["gain"] *= 1.0 - _on(now, drop - 1) + _on(now, drop)
+    gap = _gap(plan)
+    a["gain"] *= 1.0 - _on(now, drop - gap)
+    if gap:
+        b["gain"] *= 1.0 - _on(now, drop - gap) + _on(now, drop)
 
     if now >= drop - 1e-6:
         b.update(NEUTRAL)
@@ -556,14 +603,17 @@ def _mash_build(p, beat, plan):
     b["vocals"] = _on(now, drop)
 
     # 3) Tensione: via il basso, tutto si assottiglia, la voce va in eco.
-    b["bass"] *= 1 - _on(now, drop - 4)
-    b["drums"] *= 1 - 0.6 * _on(now, drop - 4)
+    drums, bass = tension(plan)
+    b["bass"] *= 1 - _on(now, drop - bass)
+    b["drums"] *= 1 - 0.6 * _on(now, drop - drums)
     if now > 2 * third:
-        b["filter"] = ("highpass", 0.65 * ramp(now, drop - 8, drop - 1))
+        b["filter"] = (
+            "highpass", 0.65 * _thin(plan) * ramp(now, drop - 8, drop - 1)
+        )
     a["vocals"] = 1 - _on(now, drop - 4)
     a["echo"] = 0.8 * ramp(now, drop - 8, drop - 5)
     # 4) Vuoto e drop.
-    _show_ending(a, b, now, drop)
+    _show_ending(a, b, now, drop, plan)
     return a, b
 
 
@@ -585,17 +635,18 @@ def _drum_battle(p, beat, plan):
     elif now >= 2 * third:
         # Un beat ciascuno; il secondo lo rimonta il campionatore.
         turn = int(now // 2) % 2
-        open_ = float(now % 2 < 1 and now < drop - 4)
+        drums, bass = tension(plan)
+        open_ = float(now % 2 < 1 and now < drop - drums)
         a["drums"], b["drums"] = open_ * (1 - turn), open_ * turn
         a["bass"] = 0.0
         # Un basso solo, senza interruzioni, tiene il passo.
-        b["bass"] = 1 - _on(now, drop - 4)
+        b["bass"] = 1 - _on(now, drop - bass)
 
     a["vocals"] = 1 - ramp(now, 2 * third - 1, 2 * third)
     a["echo"] = 0.7 * ramp(now, 2 * third - 4, 2 * third - 1) * (
         1 - _on(now, 2 * third + 1)
     )
-    _show_ending(a, b, now, drop)
+    _show_ending(a, b, now, drop, plan)
     return a, b
 
 
@@ -641,10 +692,10 @@ def _vocal_loop(p, beat, plan):
     b["filter"] = (
         "lowpass", 0.75 * (1 - ramp(now, 1.5 * third, drop - 6))
     ) if now < drop - 5 else (
-        "highpass", 0.6 * ramp(now, drop - 4, drop - 1)
+        "highpass", 0.6 * _thin(plan) * ramp(now, drop - 4, drop - 1)
     )
-    b["bass"] *= 1 - _on(now, drop - 4)
-    _show_ending(a, b, now, drop)
+    b["bass"] *= 1 - _on(now, drop - tension(plan)[1])
+    _show_ending(a, b, now, drop, plan)
     return a, b
 
 
@@ -662,14 +713,21 @@ def _vocal_tease(p, beat, plan):
     a["filter"] = ("highpass", 0.6 * ramp(now, third, drop - 6))
 
     b["vocals"] = b["other"] = 0.0
+    if plan.get("ending", "roll") != "roll":
+        # Niente rullata: a riempire arrivano gli strumenti nuovi.
+        b["other"] = ramp(now, drop - 7, drop - 5)
     b["drums"] = 0.6 * ramp(now, third, third + 4) + 0.4 * _on(
         now, 2 * third
     )
     b["filter"] = ("highpass", 0.7 * (1 - _on(now, 2 * third))) if (
         now < drop - 8
-    ) else ("highpass", 0.6 * ramp(now, drop - 8, drop - 1))
-    b["bass"] = _on(now, 2 * third) * (1 - _on(now, drop - 4))
-    _show_ending(a, b, now, drop)
+    ) else (
+        "highpass", 0.6 * _thin(plan) * ramp(now, drop - 8, drop - 1)
+    )
+    b["bass"] = _on(now, 2 * third) * (
+        1 - _on(now, drop - tension(plan)[1])
+    )
+    _show_ending(a, b, now, drop, plan)
     return a, b
 
 
@@ -679,14 +737,17 @@ def _chop_drop(p, beat, plan):
 
     a["echo"] = 0.7 * ramp(now, 1.0, 3.0) * (1 - _on(now, 4))
     a["vocals"] = 1 - ramp(now, 2.0, 4.0)
-    a["filter"] = ("highpass", 0.7 * ramp(now, drop / 3, drop - 1))
-    a["bass"] = 1 - _on(now, drop - 8)
-    a["drums"] = 1 - 0.5 * _on(now, drop - 8)
+    rolling = plan.get("ending", "roll") == "roll"
+    a["filter"] = (
+        "highpass", 0.7 * _thin(plan) * ramp(now, drop / 3, drop - 1)
+    )
+    a["bass"] = 1 - _on(now, drop - (8 if rolling else _gap(plan)))
+    a["drums"] = 1 - 0.5 * _on(now, drop - (8 if rolling else 4))
     if not plan.get("stems", True):
         # Senza stem il posto per il campionatore lo fanno i toni.
         a["eq_bass"] = a["bass"]
         a["eq_mid"] = 1 - 0.45 * ramp(now, 2.0, 4.0)
-    a["gain"] = 1 - _on(now, drop - 1)
+    a["gain"] = 1 - _on(now, drop - _gap(plan))
     return a, b
 
 
@@ -708,6 +769,62 @@ def _rewind(p, beat, plan):
     now, drop = p / beat, 0.75 / beat
     a["vocals"] = 1 - _on(now, max(1.0, drop - 16))
     a["gain"] = 1 - _on(now, drop - 5)
+    return a, b
+
+
+def _voice_first(p, beat, plan):
+    a, b = dict(NEUTRAL), dict(NEUTRAL)
+    now, drop = p / beat, 0.75 / beat
+    third = drop / 3
+
+    # 1) La voce vecchia finisce la frase e si perde in un'eco.
+    a["vocals"] = 1 - ramp(now, third - 4, third - 1)
+    a["echo"] = 0.6 * ramp(now, third - 7, third - 3) * (
+        1 - _on(now, third)
+    )
+    # 2) Il nuovo cantante entra sulla base che si sta già ballando.
+    b["vocals"] = _on(now, third)
+    # 3) La nuova batteria prende il posto della vecchia, poi il resto.
+    b["drums"] = _on(now, 2 * third)
+    a["drums"] = 1 - _on(now, 2 * third)
+    b["bass"] = b["other"] = 0.0
+    a["bass"] = 1 - _on(now, drop - tension(plan)[1])
+    a["other"] = 1 - ramp(now, 2 * third, drop - 2)
+    a["filter"] = (
+        "highpass", 0.5 * _thin(plan) * ramp(now, 2 * third, drop - 1)
+    )
+    _show_ending(a, b, now, drop, plan)
+    return a, b
+
+
+def _genre_bridge(p, beat, plan):
+    a, b = dict(NEUTRAL), dict(NEUTRAL)
+    now = p / beat
+
+    # La batteria la suona già il campionatore: qui si toglie la vecchia e
+    # il resto del brano si allontana.
+    a["drums"] = 1 - _on(now, 4)
+    a["bass"] = 1 - _on(now, 8)
+    a["vocals"] = 1 - ramp(now, 6, 8)
+    a["other"] = 1 - ramp(now, 6, 12)
+    a["filter"] = ("highpass", 0.5 * ramp(now, 6, 12))
+    a["echo"] = 0.6 * ramp(now, 5, 7.5)
+    a["gain"] = 1 - ramp(now, 11, 12)
+    return a, b
+
+
+def _suspend(p, beat, plan):
+    a, b = dict(NEUTRAL), dict(NEUTRAL)
+    now = p / beat
+
+    # Via il ritmo, poi tutto si scioglie nelle note tenute.
+    a["bass"] = 1 - ramp(now, 3, 4)
+    a["drums"] = 1 - ramp(now, 3, 4)
+    a["eq_bass"] = a["bass"]
+    a["reverb"] = 0.7 * ramp(now, 1, 4)
+    a["filter"] = ("highpass", 0.35 * ramp(now, 3, 8))
+    a["gain"] = 1 - ramp(now, 4, 8)
+    b["gain"] = 0.7 + 0.3 * ramp(p, 0.75, 0.75 + 4 * beat)
     return a, b
 
 
@@ -756,7 +873,10 @@ _CURVES = {
     "vocal_tease": _vocal_tease,
     "chop_drop": _chop_drop,
     "tempo_morph": _tempo_morph,
-    "rewind": _rewind
+    "rewind": _rewind,
+    "voice_first": _voice_first,
+    "genre_bridge": _genre_bridge,
+    "suspend": _suspend
 }
 
 

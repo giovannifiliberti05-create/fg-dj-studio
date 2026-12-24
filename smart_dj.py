@@ -11,9 +11,9 @@ import re
 from beat_tracker import BeatMap
 from harmony import agreement
 from transitions import (
-    BLENDS, DEFAULT_STYLES, EXTRAS, INCOMING_AT, SHOWS, SMOOTH, STEM_ONLY,
-    STYLES, SWAP_AT, SYNC_SHOWS, WHOLE_SHOWS,
-    TempoRide
+    BLENDS, DEFAULT_STYLES, EXTRAS, FREE_SHOWS, INCOMING_AT, SHOWS, SMOOTH,
+    STEM_ONLY, STYLES, SWAP_AT, SYNC_SHOWS, WHOLE_SHOWS,
+    TempoRide, drop_point
 )
 
 
@@ -45,7 +45,8 @@ STYLE_BARS = {
     "tempo_ride": 32, "scratch": 4,
     "mash_build": 16, "drum_battle": 16, "fake_drop": 16,
     "vocal_loop": 16, "vocal_tease": 16,
-    "chop_drop": 8, "tempo_morph": 8, "rewind": 8
+    "chop_drop": 8, "tempo_morph": 8, "rewind": 8,
+    "voice_first": 16, "genre_bridge": 8, "suspend": 8
 }
 
 # Durata con carattere morbido, se diversa.
@@ -74,14 +75,55 @@ DEFAULT_OPTIONS = {
 }
 # Quanto piacciono all'Auto DJ i passaggi in più fasi.
 SHOW_VALUES = {
-    "mash_build": 1.8, "vocal_tease": 1.75, "vocal_loop": 1.7,
-    "fake_drop": 1.7, "drum_battle": 1.6,
-    "chop_drop": 1.75, "tempo_morph": 1.7, "rewind": 1.5
+    "mash_build": 1.6, "vocal_tease": 1.5, "vocal_loop": 1.5,
+    "fake_drop": 1.5, "drum_battle": 1.5, "voice_first": 1.6,
+    "chop_drop": 1.6, "tempo_morph": 1.6, "rewind": 1.4,
+    "genre_bridge": 1.6, "suspend": 1.5
 }
 
 # Quanto pesa, nella scelta, aver usato da poco la stessa tecnica
 # (dalla transizione più recente alla più lontana).
-REPEAT_COST = (0.9, 0.6, 0.45, 0.35, 0.25, 0.2, 0.15, 0.1)
+REPEAT_COST = (1.2, 0.95, 0.75, 0.6, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15)
+# Tecniche che all'orecchio si somigliano: dopo una, le altre del gruppo
+# aspettano un po'.
+FAMILIES = {
+    "voce": ("vocal_loop", "vocal_tease", "chop_drop", "mash_build",
+             "voice_first"),
+    "tensione": ("drop", "riser", "gate", "fake_drop"),
+    "batteria": ("drum_battle", "tempo_morph", "drum_swap", "genre_bridge"),
+    "intreccio": ("stem_swap", "bass_swap", "filter", "dual_filter",
+                  "key_ride", "tempo_ride", "crossfade", "double_drop"),
+    "disco": ("scratch", "spinback", "rewind", "brake", "cut"),
+    "spazio": ("echo_out", "reverb_out", "acapella_out", "suspend")
+}
+FAMILY_OF = {
+    style: name for name, styles in FAMILIES.items() for style in styles
+}
+FAMILY_COST = (0.35, 0.2, 0.1)
+# Quanto l'estro della serata può spostare la scelta.
+WHIM = 0.22
+
+# Generi che condividono il modo di stare a tempo.
+GROOVE_OF = {
+    "House": "club", "Techno": "club", "Dance": "club", "Disco": "club",
+    "Hard": "club", "Rap": "urban", "R&B": "urban", "Latino": "latin",
+    "Pop": "band", "Rock": "band"
+}
+# Fra ritmi diversi due basi intere insieme fanno confusione: meglio
+# scambiarsi una parte sola, o costruire un ponte.
+CROSS_GENRE = {
+    "genre_bridge": 0.2, "voice_first": 0.25, "suspend": 0.25,
+    "drum_swap": 0.25, "acapella_out": 0.2, "mash_build": 0.15,
+    "tempo_morph": 0.1, "chop_drop": 0.1,
+    "bass_swap": -0.3, "filter": -0.2, "dual_filter": -0.15,
+    "double_drop": -0.15, "stem_swap": -0.05
+}
+
+# Finali possibili per i passaggi in più fasi e quanto piacciono.
+ENDING_VALUES = {
+    "roll": 0.6, "voice": 0.55, "fill": 0.55, "echo": 0.5, "stop": 0.45,
+    "clean": 0.4
+}
 
 REASONS = {
     "stem_swap": "Tempo e tonalità compatibili: la voce uscente canta sulla "
@@ -134,9 +176,20 @@ REASONS = {
                    "al tempo del prossimo.",
     "rewind": "Rewind: il disco torna indietro, un attimo di vuoto e "
               "riparte con il prossimo.",
+    "voice_first": "Il nuovo cantante entra su questa base, poi sotto gli "
+                   "arriva la sua.",
+    "genre_bridge": "Costruisco una batteria con i suoni dei due brani e la "
+                    "porto da un ritmo all'altro.",
+    "suspend": "Fermo il ritmo e lascio le note nell'aria: da lì può "
+               "ripartire qualsiasi brano.",
     "scratch": "Graffio il nuovo brano a tempo su questo, poi lo lascio "
                "partire."
 }
+
+
+def groove_of(track):
+    """Famiglia ritmica del genere, o None se non si conosce."""
+    return GROOVE_OF.get((track or {}).get("genre") or "")
 
 
 def analysis_of(track):
@@ -405,6 +458,10 @@ class SmartDJ:
 
         self.energy_rank = {}
         self.recent_styles = []
+        self.recent_endings = []
+        # Ogni serata ha il suo estro: gli stessi brani, un'altra volta,
+        # si mixano in un altro modo.
+        self.mood = random.getrandbits(32)
         self.last_transition_plan = None
 
     # --------------------------------------------------
@@ -689,9 +746,44 @@ class SmartDJ:
     # PROGETTO DELLA TRANSIZIONE
     # --------------------------------------------------
 
+    def _whim(self, *what):
+        """
+        Numero fra 0 e 1 che cambia a ogni serata e a ogni passaggio, ma
+        resta uguale se lo stesso passaggio viene ricalcolato.
+        """
+        text = "|".join(str(x) for x in (
+            self.mood, len(self.last_tracks), *self.recent_styles[-3:], *what
+        ))
+        return int(hashlib.md5(text.encode()).hexdigest()[:8], 16) / 2 ** 32
+
+    def _choose_ending(self, pair, smooth, creative, singing, full=True):
+        """Il finale meno sentito di recente, adatto al carattere."""
+        if not creative:
+            return "roll"
+
+        values = dict(ENDING_VALUES)
+
+        if smooth == SMOOTH:
+            values = {"clean": 0.6, "echo": 0.55, "fill": 0.3}
+        if not singing:
+            values.pop("voice", None)
+        if not full:
+            # Il brano è già quasi vuoto: serve qualcosa che lo riempia.
+            values = {"roll": 0.6, "fill": 0.5}
+
+        for ending in values:
+            values[ending] += 0.3 * self._whim(ending, *pair)
+        for cost, ending in zip(
+            (0.8, 0.5, 0.3, 0.15), reversed(self.recent_endings)
+        ):
+            if ending in values:
+                values[ending] -= cost
+        return max(values, key=values.get)
+
     def _rank_styles(
         self, sync, stems, key_ok, remix, immediate, requested, ride,
-        smooth=1, only=None, shift=0, bias=None, creative=0, steady=True
+        smooth=1, only=None, shift=0, bias=None, creative=0, steady=True,
+        pair=(), cross=False
     ):
         """
         Tecniche adatte ai due brani, dalla migliore: [(stile, motivo)].
@@ -845,16 +937,23 @@ class SmartDJ:
             for style, value in SHOW_VALUES.items():
                 if style in SYNC_SHOWS:
                     if not (sync and steady) or (
-                        style == "mash_build" and not key_ok
+                        style in ("mash_build", "voice_first")
+                        and not key_ok
                     ):
+                        continue
+                elif style == "genre_bridge":
+                    # Due ritmi uguali non hanno bisogno di un ponte.
+                    if not steady or (sync and not cross):
                         continue
                 elif sync:
                     # Pensati per tempi diversi: qui solo per variare.
                     value -= 0.6
+                # La sospensione è l'unico spettacolo tranquillo.
+                gentle = style == "suspend"
                 values[style] = value - (
-                    (0.6 if creative == 1 else 0.2)
-                    + (0.3 if smooth == SMOOTH else 0.0)
-                    + (0.4 if calm else 0.0)
+                    (0.6 if creative == 1 else 0.3)
+                    + (0.3 if smooth == SMOOTH and not gentle else 0.0)
+                    + (0.4 if calm and not gentle else 0.0)
                 )
 
         if sync and shift:
@@ -902,6 +1001,23 @@ class SmartDJ:
                     -SHARP[style] if smooth == SMOOTH else SHARP[style] / 3
                 )
 
+        if creative:
+            # Le tecniche che si adattano sempre salgono abbastanza da
+            # alternarsi agli spettacoli.
+            for style in values:
+                if style not in SHOWS + ("brake", "crossfade") and (
+                    values[style] >= 0.3
+                ):
+                    values[style] += 0.45 * (1.0 - min(1.0, values[style]))
+                values[style] += WHIM * creative * (
+                    self._whim(style, *pair) - 0.5
+                )
+
+        if cross:
+            for style, amount in CROSS_GENRE.items():
+                if style in values:
+                    values[style] += amount
+
         # Ciò che l'utente ha votato bene o male.
         for style, amount in (bias or {}).items():
             if style in values:
@@ -921,6 +1037,11 @@ class SmartDJ:
             if style in values:
                 # Con carattere morbido la qualità conta più della varietà.
                 values[style] -= cost * (0.6 if smooth == SMOOTH else 1.0)
+
+        for cost, style in zip(FAMILY_COST, reversed(self.recent_styles)):
+            for other in FAMILIES.get(FAMILY_OF.get(style), ()):
+                if other in values and other != style:
+                    values[other] -= cost * (0.6 if smooth == SMOOTH else 1)
 
         order = sorted(values, key=values.get, reverse=True)
         ranked = [
@@ -987,7 +1108,9 @@ class SmartDJ:
                 b.mean(b.energy, entry + lead, 8) < 0.5
             ):
                 return False
-            if style in ("mash_build", "vocal_loop") and b.mean(
+            if style in (
+                "mash_build", "vocal_loop", "vocal_tease"
+            ) and b.mean(
                 b.energy, entry + lead // 2, lead // 2
             ) < 0.45:
                 # Base troppo vuota per reggere la voce.
@@ -997,6 +1120,11 @@ class SmartDJ:
                 return a.mean(
                     a.vocals, start + bars // 4, bars // 4
                 ) > (0.4 if style == "mash_build" else 0.25)
+            if style == "voice_first":
+                # Nel tratto centrale deve cantare davvero.
+                return b.mean(
+                    b.vocals, entry + lead // 3, max(1, lead // 3)
+                ) > 0.45
             if style == "vocal_loop":
                 return a.mean(a.vocals, start - 4, 12) > 0.35
             return True
@@ -1145,7 +1273,8 @@ class SmartDJ:
             if style in SYNC_SHOWS and style != "fake_drop":
                 # Già prima del drop il nuovo brano fa da base.
                 value += 1.2 * grid.mean(
-                    grid.energy, bar + lead // 3, lead - lead // 3
+                    grid.vocals if style == "voice_first" else grid.energy,
+                    bar + lead // 3, lead - lead // 3
                 )
             elif lead:
                 value -= 0.5 * grid.mean(grid.vocals, bar, lead)
@@ -1236,12 +1365,16 @@ class SmartDJ:
             ):
                 blend = choice
 
+        pair = (current["id"], following["id"])
+        grooves = (groove_of(current), groove_of(following))
+        cross = all(grooves) and grooves[0] != grooves[1]
         ranked = self._rank_styles(
             sync, stems, key_ok, remix, immediate, requested, ride,
             smooth, only, shift, self.memory.style_bias(
                 current["id"], following["id"]
             ) if self.memory else None,
-            options["creative"], not (a.variable or b.variable)
+            options["creative"], not (a.variable or b.variable),
+            pair, cross
         )
 
         # La riserva si usa comunque, purché il ritmo sia chiaro.
@@ -1339,6 +1472,13 @@ class SmartDJ:
         if extras:
             name += " con " + " e ".join(EXTRAS[item] for item in extras)
 
+        if cross and style in CROSS_GENRE and CROSS_GENRE[style] > 0 and (
+            not requested
+        ):
+            reason = (
+                f"Da {current['genre']} a {following['genre']}. " + reason
+            )
+
         duration = bars * 240.0 / (bpm_a * rate)
 
         if style == "tempo_ride":
@@ -1362,7 +1502,7 @@ class SmartDJ:
             # Per il campionatore: variazioni sempre uguali fra gli stessi
             # brani, semitoni per intonare le voci, voce nuova da sola.
             "seed": int(hashlib.md5(
-                (str(current["id"]) + str(following["id"])).encode()
+                f"{self.mood}{pair}{len(self.last_tracks)}".encode()
             ).hexdigest()[:8], 16),
             "chop_shift": max(-3, min(3, (
                 vocal_shift(current, following) if style == "vocal_loop"
@@ -1372,6 +1512,22 @@ class SmartDJ:
                 entry_bar + max(0, lead - max(1, int(round(2 * ratio)))):
                 entry_bar + lead
             ] or [0.0]) > 0.5,
+            # Un passaggio salvato torna con il finale che si è ascoltato.
+            "ending": (kept or {}).get("ending") or self._choose_ending(
+                pair, smooth, options["creative"],
+                b.mean(b.vocals, entry_bar, 24) > 0.3,
+                style not in SHOWS or (
+                    a.mean(a.energy, start_bar + int(
+                        bars * drop_point(style)
+                    ) - 2, 2) if style in FREE_SHOWS
+                    else b.mean(b.energy, entry_bar + lead - 2, 2)
+                ) > 0.45
+            ),
+            # Disegno della batteria per il ponte fra generi.
+            "grooves": tuple(
+                name or ("club" if tempo >= 118 else "urban")
+                for name, tempo in zip(grooves, (bpm_a * rate, near_b))
+            ),
             "garnish": bool(options["creative"]) and style not in SHOWS,
             "pitch": pitch,
             "keep_key": follow or key_ok and sync and style in BLENDS and (
@@ -1415,7 +1571,13 @@ class SmartDJ:
     def transition_started(self, plan):
         self.next_style = None
         self.next_options = {}
-        self.recent_styles = (self.recent_styles + [plan["style"]])[-8:]
+        self.recent_styles = (self.recent_styles + [plan["style"]])[
+            -len(REPEAT_COST):
+        ]
+        if plan["style"] in SHOWS or plan.get("garnish"):
+            self.recent_endings = (
+                self.recent_endings + [plan.get("ending", "roll")]
+            )[-4:]
 
     def plan_mashup(self, base, vocal, position=0.0):
         """Voce di un brano sopra la base di un altro, in fase di frase."""
@@ -1523,4 +1685,5 @@ class SmartDJ:
     def reset_history(self):
         self.last_tracks.clear()
         self.recent_styles.clear()
+        self.recent_endings.clear()
         self.last_transition_plan = None

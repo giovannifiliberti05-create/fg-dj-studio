@@ -41,6 +41,7 @@ Allow about 150 MB of free space for each split song.
 - **Decks A and B** have buttons to mute vocals (**VOCE**), drums (**BATTERIA**), bass (**BASSO**) or instruments (**STRUMENTI**). **S** plays only that part. There are also echo, filter, speed and loops.
 - **The mixer in the middle** controls highs, mids, lows and volumes. The slider at the bottom moves from one deck to the other.
 - **The AUTO DJ bar** shows the next song, the transition and the time left. **MIXA ORA** (Mix now) moves to the next song right away.
+- **USCITA AUDIO** (audio output), top right, chooses where the sound goes: headphones, speakers or console. **Automatica** follows the computer: if you switch output or unplug the headphones, the music carries on by itself on the other one.
 - **At the bottom** are the tabs, with the chat on the right.
 
 In the library, double-click a song to load it into the free deck. The **DOPO QUESTO** (After this) column tells you how a song fits the one playing:
@@ -129,6 +130,7 @@ You can choose the songs in the chat: `voce di TITLE sulla base di TITLE` (vocal
 |---|---|
 | Windows blocks the installer | **More info**, then **Run anyway** |
 | The Auto DJ finds no songs | check the ticks, the **GENERI** filter, and that the songs are **pronto** |
+| There is no sound | press **USCITA AUDIO** and choose your speakers or headphones |
 | Transitions are very simple | the stems are not ready yet, wait for them to finish |
 | A song says "file perso" (file missing) | the file was moved or deleted: add it again |
 | The chat only understands commands | install the AI chat from the Start menu |

@@ -39,6 +39,7 @@ Calcola circa 150 MB di spazio libero per ogni brano separato.
 - **I deck A e B** hanno i pulsanti per spegnere voce, batteria, basso o strumenti (**S** fa sentire solo quella parte), più echo, filtro, velocità e loop.
 - **Il mixer al centro** regola alti, medi, bassi e volumi. Il cursore in basso passa da un deck all'altro.
 - **La barra AUTO DJ** mostra il prossimo brano, la transizione e quanto manca. **MIXA ORA** passa subito al prossimo.
+- **USCITA AUDIO**, in alto a destra, sceglie dove mandare il suono: cuffie, casse o console. Su **Automatica** segue il computer: se cambi uscita o scolleghi le cuffie, la musica continua da sola sull'altra.
 - **In basso** ci sono le schede, a destra la chat.
 
 In libreria, un doppio clic carica il brano nel deck libero. La colonna **DOPO QUESTO** dice come un brano si lega a quello che suona:
@@ -127,6 +128,7 @@ In chat puoi scegliere tu i brani: `voce di TITOLO sulla base di TITOLO`.
 |---|---|
 | Windows blocca l'installazione | **Ulteriori informazioni**, poi **Esegui comunque** |
 | L'Auto DJ non trova brani | controlla le spunte, il filtro **GENERI** e che i brani siano **pronti** |
+| Non si sente niente | premi **USCITA AUDIO** e scegli le tue casse o cuffie |
 | Le transizioni sono semplici | gli stem non sono ancora pronti, aspetta che finisca |
 | Un brano dice «file perso» | il file è stato spostato o cancellato: aggiungilo di nuovo |
 | La chat capisce solo i comandi | installa la chat AI dal menu Start |

@@ -151,7 +151,12 @@ class MainWindow(
         self.brain = Brain()
         # Numero dell'ultima domanda: le risposte superate si ignorano.
         self.ai_request = 0
-        self.engine = AudioEngine()
+        self.settings = QSettings(
+            str(DATA_DIR / "impostazioni.ini"), QSettings.Format.IniFormat
+        )
+        self.engine = AudioEngine(
+            output=str(self.settings.value("uscita_audio", "") or "") or None
+        )
 
         self.deck_tracks = [None, None]
         self.deck_stem_mode = [False, False]
@@ -180,9 +185,6 @@ class MainWindow(
         self.stem_queue = []
         # Non riprova da solo un brano che ha già dato errore.
         self.stem_failed = set()
-        self.settings = QSettings(
-            str(DATA_DIR / "impostazioni.ini"), QSettings.Format.IniFormat
-        )
 
         # Caricamenti in corso: numero -> (thread, funzione da chiamare).
         self.load_workers = {}
@@ -538,6 +540,11 @@ class MainWindow(
                 "Non riesco ad aprire l'uscita audio: "
                 + self.engine.stream_error
             )
+
+        output = self.engine.output
+
+        if output and output.current and output.wanted not in (None, output.current):
+            self.on_output("moved", output.name_of(output.current))
 
         missing = [
             t for t in self.library.get_all_tracks()
@@ -1750,12 +1757,83 @@ class MainWindow(
         self.prepare_mix(track, style)
         return f"Mixo adesso «{track['title']}»."
 
+    # ---------------------------------------------------------
+    # USCITA AUDIO
+    # ---------------------------------------------------------
+
+    def fill_output_menu(self):
+        """L'elenco si rifà a ogni apertura: i dispositivi cambiano."""
+        menu, output = self.output_button.menu(), self.engine.output
+        menu.clear()
+
+        if not output:
+            return
+
+        def add(text, device_id, checked):
+            action = menu.addAction(text.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(checked)
+            action.triggered.connect(
+                lambda _=False: self.choose_output(device_id)
+            )
+
+        current = output.name_of(output.current)
+        add(
+            "Automatica: segue il computer" + (
+                f" ({current})" if current and not output.wanted else ""
+            ), None, not output.wanted
+        )
+        menu.addSeparator()
+
+        for device in output.devices:
+            add(device.name, device.id, device.id == output.wanted)
+
+        if output.wanted and not output.name_of(output.wanted):
+            name = str(self.settings.value("uscita_audio_nome", "") or "")
+            add(f"{name or 'Uscita scelta'} (non collegata)",
+                output.wanted, True)
+
+    def choose_output(self, device_id):
+        output = self.engine.output
+        name = output.name_of(device_id)
+
+        if name or not device_id:
+            self.settings.setValue("uscita_audio_nome", name)
+
+        self.settings.setValue("uscita_audio", device_id or "")
+        output.choose(device_id)
+
+    def on_output(self, state, name):
+        output = self.engine.output
+
+        if state == "lost":
+            self.say(
+                "Non c'è più nessuna uscita audio: la musica è in pausa e "
+                "riprende da sola appena ne colleghi una."
+            )
+        elif state == "error":
+            self.say(
+                f"Non riesco a usare «{name}»: forse la sta usando un altro "
+                "programma. Intanto ne provo un'altra."
+            )
+        elif output.wanted and output.current != output.wanted:
+            self.say(
+                f"L'uscita che avevi scelto non è disponibile: suono su "
+                f"«{name}» e ci torno quando la ricolleghi."
+            )
+        else:
+            self.say(f"Il suono ora esce da «{name}».")
+
     def handle_engine_events(self):
         while self.engine.events:
             kind, plan = self.engine.events.popleft()
 
             if kind == "error":
                 self.say("Errore del motore audio: " + str(plan))
+                continue
+
+            if kind == "output":
+                self.on_output(plan["state"], plan["name"])
                 continue
 
             if plan.get("layer"):

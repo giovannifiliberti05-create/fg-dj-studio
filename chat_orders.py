@@ -545,7 +545,9 @@ class OrderPhrases:
         has = lambda pattern: re.search(pattern, text) is not None
         do = lambda action, **params: [("do", action, params)]
 
-        if has(r"\bbran[oi] ponte\b|\bponte\b"):
+        if has(r"\bponte\b") and not has(
+            r"\bponte (?:di ritmo|ritmico|(?:tra|fra) (?:i )?generi)\b"
+        ):
             off = has(r"\b(?:non|niente|senza|togli|basta|disattiva)\b")
             return do("bridge", enabled=not off)
 

@@ -5,17 +5,17 @@ from math import gcd
 from pathlib import Path
 
 import numpy as np
-import sounddevice as sd
 import soundfile as sf
 from scipy.fft import irfft, rfft
 from scipy.signal import butter, resample_poly, sosfilt
 
 from beat_tracker import BeatMap
 from performance import Source, build_layer, build_touch
-from sistema import LATENCY, to_wav
+from sistema import to_wav
 from transitions import (
     INCOMING_AT, NEUTRAL, SHOWS, STYLES, TempoRide, automate
 )
+from uscite import AudioOutput
 
 
 def pitch_shift(audio, semitones):
@@ -310,7 +310,10 @@ class AudioEngine:
     SCRATCH_STEP = 256
     LOOP_BARS = (0.25, 0.5, 1, 2, 4, 8, 16)
 
-    def __init__(self, sample_rate=44100, block_size=1024, start_stream=True):
+    def __init__(
+        self, sample_rate=44100, block_size=1024, start_stream=True,
+        output=None
+    ):
         self.sample_rate = sample_rate
         self.block_size = block_size
         self.channels = 2
@@ -392,11 +395,11 @@ class AudioEngine:
         # Punto da cui sfumare un deck appena fermato (evita i click).
         self._tail = [None, None]
 
-        self.stream = None
-        self.stream_error = None
-
-        if start_stream:
-            self._start_stream()
+        # Chi manda il suono al dispositivo ("output": quello scelto).
+        self.output = AudioOutput(
+            self._audio_callback, self._on_output, sample_rate, block_size,
+            self.channels, output
+        ) if start_stream else None
 
     # ==================================================
     # INIZIALIZZAZIONE
@@ -409,20 +412,16 @@ class AudioEngine:
             for name in AudioEngine.STEM_NAMES
         }
 
-    def _start_stream(self):
-        try:
-            self.stream = sd.OutputStream(
-                samplerate=self.sample_rate,
-                blocksize=self.block_size,
-                channels=self.channels,
-                dtype="float32",
-                latency=LATENCY,
-                callback=self._audio_callback
-            )
-            self.stream.start()
-        except Exception as error:
-            self.stream = None
-            self.stream_error = str(error)
+    @property
+    def stream(self):
+        return self.output.stream if self.output else None
+
+    @property
+    def stream_error(self):
+        return self.output.error if self.output else None
+
+    def _on_output(self, state, name):
+        self.events.append(("output", {"state": state, "name": name}))
 
     @staticmethod
     def _ensure_stereo(audio):
@@ -2127,9 +2126,5 @@ class AudioEngine:
             self.cancel_transition()
             self.playing = [False, False]
 
-        if self.stream is not None:
-            try:
-                self.stream.stop()
-                self.stream.close()
-            finally:
-                self.stream = None
+        if self.output:
+            self.output.close()

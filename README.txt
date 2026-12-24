@@ -72,16 +72,22 @@ sceglie la tecnica in base a tempo, tonalita' e stem disponibili:
 
 PASSAGGI IN PIU' FASI (servono gli stem di entrambi i brani)
 Il DJ campiona i due brani e li rimonta a tempo: annuncio, tensione,
-rullata, un attimo di vuoto, drop.
+poi uno di sei finali (rullata, voce sola, stacco di batteria, eco, vinile
+che si ferma, oppure nessun effetto). Il DJ evita di ripetere tecniche e
+finali appena sentiti e tiene conto del genere dei due brani.
 - Mashup, tensione e drop: la voce vecchia canta sulla base nuova.
 - Sfida di batterie: le due batterie si rispondono, sempre piu' in fretta.
 - Finto drop: la tensione sale, resta solo la voce nuova, poi il drop vero.
 - Voce in loop: una frase si stringe mentre cresce il prossimo brano.
 - Assaggio del ritornello: la voce nuova, rimontata, annuncia il brano.
+- Voce nuova sulla vecchia base: entra prima il cantante, poi la sua base.
 Con tempi diversi:
 - Voce tagliuzzata e drop.
 - Batteria che cambia tempo: resta sola e arriva al tempo nuovo.
 - Rewind e ripartenza.
+- Ponte di ritmo tra generi: una batteria fatta con i suoni dei due brani
+  passa dal ritmo di uno a quello dell'altro (per esempio da rap a house).
+- Sospensione: il ritmo si ferma, restano le note nell'aria e la voce nuova.
 
 TOCCHI DURANTE I BRANI
 Con AUTO DJ acceso, alla fine delle frasi il DJ fa piccoli interventi:
@@ -90,7 +96,7 @@ batteria rimontata. Non li fa se il brano e' stato rallentato, accelerato o
 se hai spento degli stem.
 
 FANTASIA (scheda AUTO DJ)
-- Da spettacolo: quasi sempre passaggi in piu' fasi, un tocco ogni 16
+- Da spettacolo: due volte su tre passaggi in piu' fasi, un tocco ogni 16
   battute.
 - Creativa: circa meta' delle volte, un tocco ogni 32 battute.
 - Pulita: solo le transizioni classiche, nessun tocco.

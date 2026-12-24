@@ -73,7 +73,8 @@ Comandi ammessi, da scrivere esattamente in questa forma:
 filtro doppio, brake, acapella, cambio di batteria, botta e risposta, \
 taglio secco, riverbero, spinback, gate, salita con rumore,
 cambio graduale di tempo, cambio di tonalità, scratch, finto drop, sfida di \
-batterie, voce in loop, voce tagliuzzata, tensione e drop, rewind)
+batterie, voce in loop, voce tagliuzzata, tensione e drop, rewind, \
+voce nuova sulla vecchia base, ponte di ritmo, sospensione)
 - più creativo | meno creativo | transizioni da spettacolo | transizioni pulite
 - prossima transizione DESCRIZIONE (una volta) | transizioni DESCRIZIONE \
 (da ora in poi). In DESCRIZIONE puoi unire liberamente: carattere (morbida, \

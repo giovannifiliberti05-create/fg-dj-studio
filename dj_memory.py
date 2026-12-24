@@ -144,6 +144,7 @@ class DJMemory:
     def keep(self, plan):
         self.data["kept"][self._pair(plan["from_id"], plan["track_id"])] = {
             "style": plan["style"],
+            "ending": plan.get("ending"),
             "options": {
                 "smooth": plan["smooth"], "bars": plan["bars"],
                 "extras": list(plan["extras"]), "order": plan["order"],

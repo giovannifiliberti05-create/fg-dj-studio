@@ -15,7 +15,10 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 from beat_tracker import BeatMap
-from transitions import INCOMING_AT, SHOWS, SWAP_AT, TempoRide, drop_point
+from transitions import (
+    ENDINGS, INCOMING_AT, SHOWS, SWAP_AT, TempoRide, drop_point,
+    tension
+)
 
 
 TAIL = 4.0            # secondi di code oltre la fine della transizione
@@ -30,7 +33,27 @@ CHOPS = (
      (4, 0, .5), (4.5, 0, .5), (5, 1, 1), (6, 2, 1), (7, 3, 1)),
     ((0, 0, 1.5), (1.5, 1, .5), (2, 0, .25), (2.25, 0, .25),
      (2.5, 0, .5), (3, 0, 1), (4, 0, 1.5), (5.5, 1, .5), (6, 2, 2)),
+    # La frase intera, poi un respiro.
+    ((0, 0, 2), (2, 2, 2)),
+    # Domanda e silenzio.
+    ((0, 0, 1), (1, 1, 1), (4, 0, .5), (5, 0, .5), (6, 2, 2)),
+    # Terzine.
+    ((0, 0, 2 / 3), (2 / 3, 0, 2 / 3), (4 / 3, 0, 2 / 3), (2, 1, 2),
+     (4, 0, 2 / 3), (14 / 3, 0, 2 / 3), (16 / 3, 0, 2 / 3), (6, 2, 2)),
+    # Sempre in ritardo sul beat.
+    ((.5, 0, .5), (1.5, 0, .5), (2.5, 1, 1.5), (4.5, 0, .5), (5.5, 0, .5),
+     (6.5, 3, 1.5)),
 )
+# Ritmo di ogni famiglia di generi, in sedicesimi di battuta.
+GROOVES = {
+    "club": {"kick": (0, 4, 8, 12), "clap": (4, 12), "hat": (2, 6, 10, 14)},
+    "urban": {"kick": (0, 7, 10), "clap": (4, 12),
+              "hat": (0, 2, 4, 6, 8, 10, 12, 13, 14, 15)},
+    "latin": {"kick": (0, 4, 8, 12), "clap": (3, 6, 11, 14),
+              "hat": (2, 6, 10, 14)},
+    "band": {"kick": (0, 8, 10), "clap": (4, 12),
+             "hat": (0, 2, 4, 6, 8, 10, 12, 14)}
+}
 # Rullata prima del drop: (beat prima della fine, passo in beat).
 ROLL = ((8, 1.0), (4, .5), (2, .25), (1, .125))
 
@@ -440,7 +463,12 @@ class Composer:
         return fresh, self.phrase(self.a, begin, 1.0)
 
     def ending(self, drop, roll=True, vocal=None, silence=1.0):
-        """Ciò che precede ogni drop: salita, rullata, vuoto, botta."""
+        """Ciò che precede il drop, nel modo scelto per questo passaggio."""
+        kind = self.plan.get("ending", "roll")
+
+        if kind != "roll":
+            return self.other_ending(kind, drop, vocal)
+
         long = min(16, drop / 2)
         self.riser(drop - silence / 2, long)
 
@@ -457,6 +485,269 @@ class Composer:
             ), 0.75, 0.3)
         self.impact(drop)
 
+    def other_ending(self, kind, drop, vocal):
+        """I finali senza rullata: ognuno ha un gesto solo."""
+        gap = ENDINGS[kind]
+
+        if kind == "voice":
+            # Tace tutto e resta la voce nuova.
+            self.suck(drop, self.b, self.drop_moment(drop), 2, .5)
+            if vocal:
+                size = int(self.beat * self.rate)
+                for index in range(2):
+                    self.put(drop - 2 + index, _edges(
+                        vocal[index][:size], self.rate
+                    ), 1.0, .25)
+            self.impact(drop, .8)
+
+        elif kind == "fill":
+            # Stacco suonato con la batteria del nuovo brano.
+            self.fill(drop)
+            self.impact(drop, .5)
+
+        elif kind == "echo":
+            # L'ultimo colpo rimbalza da solo nel vuoto.
+            hit = _edges(self.from_a(drop - gap - .5, .5), self.rate)
+            self.put(drop - gap - .5, hit, .5, .9)
+            self.suck(drop, self.b, self.drop_moment(drop), 2, .5)
+            self.impact(drop, .5)
+
+        elif kind == "stop":
+            self.brake(drop, gap)
+            self.impact(drop, .9)
+
+        else:
+            # Pulito: solo il respiro dell'attacco che arriva.
+            self.suck(drop, self.b, self.drop_moment(drop), 4, .45)
+
+    def fill(self, drop, gain=.75):
+        """Una battuta di batteria rimontata, sempre più fitta."""
+        moment = self.drop_moment(drop)
+        source = self.b if self.b.stems else None
+        size = int(.5 * self.beat * self.rate)
+        cuts = []
+
+        for index in range(8):
+            part = source.read(
+                moment + index * 30.0 / self.plan["bpm_b"],
+                .5 * self.beat, ("drums",)
+            ) if source else np.zeros((size, 2), np.float32)
+            cuts.append(part[:size])
+
+        if max(_rms(part) for part in cuts) < .02:
+            self.snares(drop, 4, .4)
+            return
+        order = ((0, 0, .5), (.5, 2, .5), (1, 3, .5), (1.5, 0, .5),
+                 (2, 2, .5), (2.5, 2, .25), (2.75, 3, .25), (3, 2, .25),
+                 (3.25, 2, .25), (3.5, 6, .25), (3.75, 6, .25))
+        for beat, piece, length in order:
+            self.put(drop - 4 + beat, _edges(
+                cuts[piece][:int(length * self.beat * self.rate)],
+                self.rate, .001, .006
+            ), gain * (.7 + .3 * beat / 4), .08)
+
+    def brake(self, drop, beats, gain=.9):
+        """La mano ferma il vinile: rallenta e scende fino al silenzio."""
+        size = int(beats * .85 * self.beat * self.rate)
+        speed = np.linspace(1, 0, size) ** .8
+        path = np.cumsum(speed)
+        part = self.from_a(drop - beats, beats)
+        points = np.minimum(path, len(part) - 2)
+        left = points.astype(int)
+        mix = (points - left).astype(np.float32)[:, None]
+        sound = part[left] * (1 - mix) + part[left + 1] * mix
+        self.put(drop - beats, _edges(sound, self.rate, .003, .08), gain)
+
+    def pad(self, source, moment, seconds, level=.09):
+        """
+        Le note di un brano tenute nell'aria: lo spettro di pochi secondi,
+        con le fasi mescolate, non ha più né colpi né parole.
+        """
+        size, hop = 16384, 8192
+        span = 4.0
+        sound = source.read(max(0.0, moment), span, ("other",))
+        sound = _pass(_pass(
+            sound, 180, "highpass", self.rate
+        ), 5000, "lowpass", self.rate)
+        window = np.hanning(size + 1)[:size].astype(np.float32)
+        count = max(1, int(math.ceil(seconds * self.rate / hop)))
+        result = np.zeros((count * hop + size, 2), dtype=np.float32)
+        last = len(sound) - size
+
+        for index in range(count):
+            begin = int(last * index / max(1, count - 1))
+            frame = sound[begin:begin + size] * window[:, None]
+            power = np.abs(np.fft.rfft(frame, axis=0))
+            angle = self.random.uniform(0, 2 * np.pi, power.shape)
+            wave = np.fft.irfft(power * np.exp(1j * angle), size, axis=0)
+            place = index * hop
+            result[place:place + size] += (
+                wave * window[:, None]
+            ).astype(np.float32)
+
+        result = result[hop:hop + int(seconds * self.rate)]
+        loud = _rms(result)
+        return result * (level / loud) if loud > 1e-4 else None
+
+    def hold(self, source, moment, start, stop, level, rise=.4, fall=.4):
+        """Mette un tappeto di note fra due istanti (in secondi)."""
+        sound = self.pad(source, moment, stop - start, level)
+
+        if sound is not None:
+            length = stop - start
+            self.put_at(start, _edges(
+                sound, self.rate, rise * length, fall * length
+            ))
+
+    def one_shot(self, source, kind):
+        """Un colpo di cassa o di piatto preso dalla batteria del brano."""
+        if not source.stems:
+            return None
+        near = self.plan[
+            "entry_time" if source is self.b else "start_time"
+        ]
+        first = 4 * round(source.map.beat(near) / 4)
+        best = (0.0, None)
+
+        for index in range(32):
+            place = index + (.5 if kind == "hat" else 0)
+            length = .09 if kind == "hat" else .24
+            part = source.read(
+                max(0.0, source.map.time(first + place) - .004), length,
+                ("drums",)
+            )
+            low = _rms(_pass(part, 140, "lowpass", self.rate))
+            high = _rms(_pass(part, 5000, "highpass", self.rate))
+            score = low - high if kind == "kick" else high - low
+            if score > best[0]:
+                best = (score, part)
+
+        if best[1] is None:
+            return None
+        part = _pass(
+            best[1], 5000, "highpass", self.rate
+        ) if kind == "hat" else best[1]
+        peak = float(np.abs(part).max())
+        if peak < .02:
+            return None
+        return _edges(
+            part * ((.16 if kind == "hat" else .55) / peak),
+            self.rate, .001, .03
+        )
+
+    def meeting(self, first, drop, flat=0):
+        """
+        Istanti dei beat (in secondi) da "first" al drop: i primi "flat" al
+        tempo di chi esce, poi scivolano fino a quello di chi entra.
+        """
+        slow = self.beat
+        fast = 60.0 / self.plan["bpm_b"]
+        while fast > 1.42 * slow:
+            fast /= 2
+        while fast < 0.71 * slow:
+            fast *= 2
+        span = (drop - first - flat) * slow
+        # Battute intere: il nuovo brano deve cadere sull'uno.
+        count = max(4, 4 * int(round(span / ((slow + fast) / 2) / 4)))
+        x = np.linspace(0, 1, count)
+        steps = slow * (fast / slow) ** (x * x * (3 - 2 * x))
+        # Il resto dell'arrotondamento si divide fra tutti i beat.
+        steps *= span / steps.sum()
+        return first * slow + np.concatenate((
+            np.arange(flat) * slow,
+            flat * slow + np.concatenate(([0.0], np.cumsum(steps)))
+        ))
+
+    def bridge(self, first, drop, fresh, old):
+        """Dal ritmo di un genere a quello dell'altro, con i loro suoni."""
+        times = self.meeting(first, drop, 8)
+        count = len(times) - 1
+        clap = self.snare()
+        kits = []
+
+        for source, other in ((self.a, self.b), (self.b, self.a)):
+            kits.append({
+                "kick": self.one_shot(source, "kick"),
+                "hat": self.one_shot(source, "hat"),
+                "clap": clap
+            })
+            for kind in ("kick", "hat"):
+                if kits[-1][kind] is None:
+                    kits[-1][kind] = self.one_shot(other, kind)
+
+        names = self.plan.get("grooves") or ("band", "club")
+
+        for index in range(count - 1):
+            left = count - index
+            # Prima cambia il disegno, poi arrivano i suoni nuovi.
+            new = index >= count // 2
+            kit = kits[index >= count // 4]
+            groove = GROOVES[names[new]]
+            # Contando dal drop le battute restano allineate.
+            bar_beat = (-left) % 4
+            length = times[index + 1] - times[index]
+            for kind, level in (("kick", .9), ("clap", .55), ("hat", .8)):
+                if kit[kind] is None or (kind == "kick" and left <= 4):
+                    continue
+                for step in groove[kind]:
+                    if step // 4 == bar_beat:
+                        self.put_at(
+                            times[index] + step % 4 * length / 4,
+                            kit[kind], level,
+                            pan=.25 if kind == "hat" and step % 4 else 0.0
+                        )
+
+        def say(pieces, start, gain):
+            for beat, piece, size in ((0, 0, 2), (2, 2, 2)):
+                self.put_at(times[start + beat], _edges(
+                    pieces[piece][:int(size * self.beat * self.rate)],
+                    self.rate
+                ), gain, .35)
+
+        if old and count >= 16:
+            say(old, 8, .7)
+        if fresh:
+            say(fresh, max(0, count - 8), .9)
+
+        near = self.plan["start_time"] + first * self.beat * self.out_rate
+        middle = float(times[count // 2])
+        self.hold(self.a, near, times[4], middle + 2 * self.beat, .05)
+        self.hold(
+            self.b, self.plan["entry_time"], middle, times[-1] - .05, .05,
+            .5, .05
+        )
+
+    def still(self, drop, fresh):
+        """Sospensione: le note di uno diventano quelle dell'altro."""
+        plan = self.plan
+        beat = self.beat
+        end = drop * beat
+        turn = .58 * end
+        # Con tonalità lontane i due tappeti si sfiorano appena.
+        cross = 2.0 * beat if plan.get("key_ok") else .5 * beat
+        self.hold(
+            self.a, plan["start_time"] + beat * self.out_rate,
+            3 * beat, turn + cross, .11, .3, .35
+        )
+        self.hold(
+            self.b, plan["entry_time"], turn - cross, end + beat, .11, .35,
+            .12
+        )
+        if fresh:
+            self.chops(drop - 8, drop - 2, fresh, .85, .5, 4)
+
+        # Un tic leggero, già al tempo del nuovo brano, prepara l'orecchio.
+        hat = self.one_shot(self.b, "hat")
+        step = 60.0 / plan["bpm_b"]
+        if hat is not None:
+            for index in range(8, 0, -1):
+                self.put_at(
+                    end - index * step, hat, .35 + .06 * (8 - index), .2
+                )
+        self.suck(drop, self.b, self.drop_moment(drop), 3, .5)
+        if plan.get("smooth") != 2:
+            self.impact(drop, .5)
+
     def drop_moment(self, drop):
         """Secondi del nuovo brano che suoneranno sul drop."""
         plan = self.plan
@@ -470,6 +761,9 @@ class Composer:
         drop = drop_point(style) * total
         third = drop / 3
         fresh, old = self.voices()
+        rolling = plan.get("ending", "roll") == "roll"
+        # Senza rullata le voci arrivano più vicine al drop.
+        until = drop - (8 if rolling else 4)
 
         if style == "mash_build":
             self.chops(third - 8, third, fresh, 0.75)
@@ -480,7 +774,9 @@ class Composer:
                 self.chops(drop + 6, drop + 8, old, .7, .6, 1)
 
         elif style == "drum_battle":
-            for index in range(int(2 * third), int(drop - 4), 2):
+            for index in range(
+                int(2 * third), int(drop - tension(plan)[0]), 2
+            ):
                 source, moment = (self.b, self.drop_moment(index)) if (
                     index // 2 % 2
                 ) else (None, 0)
@@ -494,9 +790,11 @@ class Composer:
                         hit[:half], self.rate
                     ), 0.9)
             self.chops(2 * third, drop - 4, fresh, 0.6, .2, 2)
-            self.roll(
-                drop - 1, self.from_a(drop - 4, 1, ("drums",)), .75, 4, 3.0
-            )
+            if rolling:
+                self.roll(
+                    drop - 1, self.from_a(drop - 4, 1, ("drums",)), .75, 4,
+                    3.0
+                )
             self.ending(drop, roll=False, vocal=fresh)
 
         elif style == "fake_drop":
@@ -524,27 +822,40 @@ class Composer:
             ) or fresh
             step = 8
             place = third
-            while place < drop - 8:
+            while place < until:
                 self.chops(
-                    place, min(place + step, drop - 8), pieces,
+                    place, min(place + step, until), pieces,
                     0.95, 0.3
                 )
                 place += step
-            if pieces:
+            if pieces and rolling:
                 self.roll(drop - 1, pieces[0], .7, 8, 7.0)
             self.ending(drop, roll=False, vocal=pieces)
 
         elif style == "vocal_tease":
-            self.chops(2, drop - 8, fresh, 0.95, 0.3)
-            if fresh:
+            self.chops(2, until, fresh, 0.95, 0.3)
+            if fresh and rolling:
                 self.roll(drop - 1, fresh[0], .65, 8, 5.0)
             self.ending(drop, vocal=fresh)
 
         elif style == "chop_drop":
-            self.chops(4, drop - 8, fresh or old, 1.0, .3)
-            if fresh or old:
+            self.chops(4, until, fresh or old, 1.0, .3)
+            if (fresh or old) and rolling:
                 self.roll(drop - 1, (fresh or old)[0], .65, 8, 7.0)
             self.ending(drop, vocal=fresh)
+
+        elif style == "voice_first":
+            self.suck(third, self.b, self.drop_moment(third), 2, .4)
+            self.ending(drop, vocal=fresh)
+
+        elif style == "genre_bridge":
+            self.bridge(4, drop, fresh, old)
+            self.riser(drop - .1, 8, .5)
+            self.suck(drop, self.b, self.drop_moment(drop), 2, .5)
+            self.impact(drop, .8)
+
+        elif style == "suspend":
+            self.still(drop, fresh)
 
         elif style == "tempo_morph":
             self.morph(8, drop, fresh)
@@ -624,15 +935,25 @@ class Composer:
         """Le transizioni classiche: un risucchio, una botta, una voce."""
         style = self.plan["style"]
         soft = self.plan.get("smooth") == 2
+        # Non sempre tutto insieme: a volte basta un gesto.
+        kind = self.plan.get("ending", "roll")
         calm = .6 if soft or style in ("reverb_out", "echo_out") else 1.0
         self.suck(drop, self.b, self.drop_moment(drop), 4, .75 * calm)
 
-        if style not in ("spinback", "scratch"):
+        if style == "acapella_out" and kind not in ("roll", "stop"):
+            # Fra una frase e l'altra la voce sola lascerebbe un vuoto.
+            self.riser(drop - .1, min(12, drop), .45 * calm)
+        if kind == "clean":
+            return
+        if kind == "fill" and drop >= 4 and self.b.stems:
+            self.fill(drop, .55 * calm)
+            return
+        if style not in ("spinback", "scratch") and kind in ("roll", "stop"):
             self.riser(drop - .1, min(8, drop), .5 * calm)
         if style not in ("reverb_out",):
             self.impact(drop, .7 * calm)
 
-        fresh = None if style in (
+        fresh = None if kind not in ("roll", "voice") or style in (
             "call_response", "acapella_out", "stem_swap"
         ) else self.voices()[0]
 
