@@ -80,6 +80,7 @@ class OrderPhrases:
         return (
             self._parse_memory(message, text)
             or self._parse_order(text)
+            or self._parse_evening(text)
             or self._parse_creative(text)
             or self._parse_trial(text)
             or self._parse_updates(text)
@@ -88,6 +89,24 @@ class OrderPhrases:
             or self._parse_vote(message, text)
             or self._parse_taste(text)
         )
+
+    @staticmethod
+    def _parse_evening(text):
+        """Serata che cresce oppure energia costante."""
+        if re.search(QUESTION, text) or not re.search(
+            r"\b(serata|energia|set)\b", text
+        ):
+            return None
+        if re.search(r"\b(costante|fissa|stabile|piatta)\b", text) or (
+            re.search(r"\b(non|basta|senza)\b.*\bcresc\w*", text)
+        ):
+            return [("do", "evening", {"rising": False})]
+        if re.search(
+            r"\b(cresc\w*|in crescendo|graduale|gradualmente|"
+            r"(?:sale|salga|salire) (?:piano|poco a poco|man mano))\b", text
+        ):
+            return [("do", "evening", {"rising": True})]
+        return None
 
     def _parse_creative(self, text):
         """Quanta fantasia nelle transizioni e durante i brani."""

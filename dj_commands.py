@@ -375,11 +375,42 @@ class ChatCommands:
             self.engine.disarm()
             self.next_track = None
 
+    def cmd_evening(self, rising):
+        """La serata cresce, oppure tiene l'energia richiesta."""
+        self.evening_for_now = False
+        self._set_choice(self.evening_combo, int(rising))
+        self.settings.setValue("serata", int(rising))
+        self.smart_dj.rising = bool(rising)
+        self._reconsider()
+
+        if rising:
+            return (
+                "Serata che cresce: salgo di energia un brano alla volta, "
+                "senza sbalzi."
+            )
+        return (
+            "Energia costante: resto intorno a "
+            f"{self.smart_dj.energy_target * 100:.0f}/100."
+        )
+
     def cmd_energy(self, value=None, step=None):
         if value is None:
             value = self.smart_dj.energy_target + 0.2 * step
 
         self.smart_dj.set_energy(value)
+        # Chi chiede un'energia precisa la vuole da subito e fissa, ma solo
+        # per stavolta: alla prossima apertura torna la scelta salvata.
+        grew = self.smart_dj.rising
+
+        if grew:
+            self.smart_dj.rising = False
+            self.evening_for_now = True
+            self.evening_combo.blockSignals(True)
+            self.evening_combo.setCurrentIndex(
+                self.evening_combo.findData(0)
+            )
+            self.evening_combo.blockSignals(False)
+
         self._reconsider()
         level = self.smart_dj.energy_target
         mood = (
@@ -389,8 +420,11 @@ class ChatCommands:
         )
         text = f"Energia {mood} ({level * 100:.0f}/100)"
 
+        if grew:
+            text += ", fissa. Per risalire piano scrivi «serata che cresce»"
+
         if self.auto_dj:
-            return text + ": rivedo la scelta del prossimo brano."
+            return text + ". Rivedo la scelta del prossimo brano."
 
         return text + ". Scrivi «prossima» o «avvia auto dj» per sentirla."
 

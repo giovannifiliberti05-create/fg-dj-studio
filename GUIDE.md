@@ -57,7 +57,7 @@ In the library, double-click a song to load it into the free deck. The **DOPO QU
 With **AUTO DJ** on, the app picks and mixes songs by itself.
 
 - **Which songs it uses:** only those **ticked** in the library. After playing one it removes the tick, so it does not repeat it. **TUTTI / NESSUNO** (All / None) ticks or unticks every song shown.
-- **How it mixes:** in the **AUTO DJ** tab choose **Carattere** (style: smooth, normal, energetic), **Durata** (length) and **Fantasia** (creativity: how much it rearranges the songs). Further down you can turn single transitions on or off.
+- **How it mixes:** in the **AUTO DJ** tab choose **Carattere** (style: smooth, normal, energetic), **Durata** (length) and **Fantasia** (creativity: how much it rearranges the songs). **Serata** (evening) makes the energy rise song by song (*Che cresce*) or stay constant (*Energia costante*). Further down you can turn single transitions on or off.
 - **Which genres:** the **GENERI** (Genres) button limits it to the ones you want.
 
 ![Auto DJ settings](foto/auto-dj.png)

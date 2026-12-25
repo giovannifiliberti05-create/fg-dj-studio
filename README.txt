@@ -102,6 +102,13 @@ FANTASIA (scheda AUTO DJ)
 - Pulita: solo le transizioni classiche, nessun tocco.
 In chat: "piu' creativo", "transizioni da spettacolo", "transizioni pulite".
 
+SERATA (scheda AUTO DJ)
+- Che cresce: parte piu' tranquilla e sale un brano alla volta. Con tanti
+  brani va a ondate: sale, prende fiato e risale.
+- Energia costante: resta sempre intorno all'energia richiesta.
+Chiedere un'energia precisa ("energia 80") passa a costante.
+In chat: "serata che cresce", "energia costante".
+
 Nella scheda AUTO DJ si sceglie quali transizioni puo' usare da solo, il
 loro carattere (morbide, normali, energiche) e la durata.
 In chat si possono descrivere: "prossima transizione lunga e morbida con

@@ -28,7 +28,7 @@ HELP = (
     "• Musica: «metti Money Trees», «qualcosa di Kendrick», «poi metti "
     "SexyBack», «prossima», «pausa»\n"
     "• Atmosfera: «qualcosa di più tranquillo», «energia 80», «resta sui "
-    "125 bpm»\n"
+    "125 bpm», «serata che cresce», «energia costante»\n"
     "• Transizioni: «prossima transizione con echo out», «cambia adesso "
     "con un drop», «mixa più spesso», «scegli tu le transizioni». "
     "Tecniche: stem, blend, filtro, filtro doppio, echo, drop, drop doppio, "
@@ -173,7 +173,7 @@ VOCABULARY = sorted(set(
     " ".join([ON, BACK, OFF, UP, DOWN, *STEMS.values()]).split()
 ) | set(
     "volume prossima prossimo canzone brano brani transizione transizioni "
-    "scratch rewind tensione finto sfida assaggio creativo creative fantasia spettacolo graduale gradualmente riverbero spinback spezzettato rumore salita acapella doppio taglio secco netto botta risposta alternati alternando "
+    "scratch rewind tensione finto sfida assaggio creativo creative fantasia spettacolo serata cresce crescendo costante graduale gradualmente riverbero spinback spezzettato rumore salita acapella doppio taglio secco netto botta risposta alternati alternando "
     "mashup remix energia tranquillo filtro echo bassi medi alti pausa "
     "riprendi suonando perche coda libreria analizza separa battute aiuto "
     "cambia veloce lento ritornello energico automatico continuo mixa "
@@ -311,6 +311,7 @@ class AIChat(OrderPhrases):
     EXACT = (
         "order", "setlist", "setlist_start", "setlist_off", "setlist_save",
         "pick", "bridge", "transition", "style", "allow_style", "creative",
+        "evening",
         "remember", "forget", "taste", "vote", "trial", "updates",
         "genres"
     )

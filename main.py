@@ -284,13 +284,21 @@ class MainWindow(
         choices.addStretch()
         root.addLayout(choices)
         genres = QHBoxLayout()
+        # Vero se l'energia costante vale solo per stasera.
+        self.evening_for_now = False
+        self.evening_combo = self.build_choice(
+            genres, "Serata", "serata", (
+                ("Che cresce", 1), ("Energia costante", 0)
+            )
+        )
         genres.addWidget(self.genre_button())
         genres.addStretch()
         root.addLayout(genres)
         creative_note = QLabel(
             "La fantasia decide quanto il DJ rimonta i brani: voci "
             "tagliuzzate, rullate, finti drop, rewind e piccoli tocchi alla "
-            "fine delle frasi mentre un brano suona."
+            "fine delle frasi mentre un brano suona. La serata che cresce "
+            "parte più tranquilla e sale un brano alla volta."
         )
         creative_note.setObjectName("artistName")
         creative_note.setWordWrap(True)
@@ -393,6 +401,7 @@ class MainWindow(
             length=self.length_combo.currentData(),
             creative=self.creative_combo.currentData()
         )
+        self.smart_dj.rising = bool(self.evening_combo.currentData())
 
     def on_character_changed(self):
         self.apply_character()
@@ -400,6 +409,13 @@ class MainWindow(
         self.settings.setValue("carattere", self.smooth_combo.currentData())
         self.settings.setValue("durata", self.length_combo.currentData())
         self.settings.setValue("fantasia", self.creative_combo.currentData())
+
+        if self.evening_combo.currentData() or not self.evening_for_now:
+            self.evening_for_now = False
+            self.settings.setValue(
+                "serata", self.evening_combo.currentData()
+            )
+
         self.replan_mix()
 
     def choose_styles(self, styles):
@@ -832,6 +848,9 @@ class MainWindow(
 
         self.deck_tracks[deck] = track
         self.deck_stem_mode[deck] = prepared["stems"] is not None
+
+        if prepared.get("voice") is not None:
+            self.smart_dj.voices[track["id"]] = prepared["voice"]
 
         panel = self.deck_a if deck == 0 else self.deck_b
         panel.set_track(track, self.deck_stem_mode[deck])

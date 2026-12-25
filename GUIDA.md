@@ -55,7 +55,7 @@ In libreria, un doppio clic carica il brano nel deck libero. La colonna **DOPO Q
 Con **AUTO DJ** acceso l'app sceglie e mixa da sola.
 
 - **Quali brani usa:** solo quelli con la **spunta** in libreria. Dopo averne suonato uno toglie la spunta, così non lo ripete. **TUTTI / NESSUNO** spunta o toglie tutti quelli mostrati.
-- **Come mixa:** nella scheda **AUTO DJ** scegli il **Carattere** (morbide, normali, energiche), la **Durata** e la **Fantasia**, cioè quanto rimonta i brani. Più sotto accendi o spegni le singole transizioni.
+- **Come mixa:** nella scheda **AUTO DJ** scegli il **Carattere** (morbide, normali, energiche), la **Durata** e la **Fantasia**, cioè quanto rimonta i brani. **Serata** decide se l'energia sale un brano alla volta o resta costante. Più sotto accendi o spegni le singole transizioni.
 - **Quali generi:** con il pulsante **GENERI** lo limiti a quelli che vuoi.
 
 ![Le impostazioni dell'Auto DJ](foto/auto-dj.png)

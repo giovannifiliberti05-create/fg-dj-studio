@@ -494,6 +494,11 @@ class SetTools:
             return
 
         self.trial["sound"][index] = prepared
+
+        if prepared.get("voice") is not None:
+            self.smart_dj.voices[
+                self.trial["tracks"][index]["id"]
+            ] = prepared["voice"]
         self._launch_trial()
 
     def _launch_trial(self):

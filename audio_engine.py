@@ -18,6 +18,24 @@ from transitions import (
 from uscite import AudioOutput
 
 
+def voice_level(vocals, rate):
+    """
+    Quanto si canta ogni 50 ms, rispetto ai punti pieni della voce: serve a
+    non lasciare il brano a metà di una parola.
+    """
+    size = rate // 20
+    count = len(vocals) // size
+
+    if not count:
+        return None
+
+    mono = vocals[:count * size].mean(axis=1).reshape(count, size)
+    level = np.sqrt(np.mean(mono ** 2, axis=1))
+    top = float(np.percentile(level, 90))
+    # Uno stem quasi muto contiene solo resti degli altri strumenti.
+    return level / top if top > 0.01 else np.zeros(count, np.float32)
+
+
 def pitch_shift(audio, semitones):
     """
     Cambia l'intonazione mantenendo la durata (WSOLA + ricampionamento).
@@ -536,6 +554,9 @@ class AudioEngine:
             "stems": loaded,
             "trim": trim,
             "envelope": envelope.tolist(),
+            "voice": voice_level(
+                loaded["vocals"], self.sample_rate
+            ) if loaded else None,
             "detail": wave_detail(
                 mono, loaded["drums"].mean(axis=1) if loaded else mono,
                 self.sample_rate

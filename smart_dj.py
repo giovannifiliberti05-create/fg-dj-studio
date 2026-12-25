@@ -100,6 +100,18 @@ FAMILY_OF = {
     style: name for name, styles in FAMILIES.items() for style in styles
 }
 FAMILY_COST = (0.35, 0.2, 0.1)
+# Quanto conta non uscire mentre il cantante tiene una parola: vale uno
+# spostamento di qualche frase, non di mezzo brano.
+HELD_COST = 0.9
+
+# Serata che cresce: di quanto l'energia cercata si scosta da quella
+# richiesta, all'inizio e al culmine.
+RISE = (-0.2, 0.3)
+# Con tanti brani la serata va a ondate: si sale, si prende fiato, si risale.
+WAVE = 16
+# Con pochi brani: quale scegliere fra quelli rimasti, dal più calmo (0).
+SHORT_RISE = 0.2
+
 # Quanto l'estro della serata può spostare la scelta.
 WHIM = 0.22
 
@@ -456,6 +468,13 @@ class SmartDJ:
         # Quanto del brano suonare prima di mixare.
         self.exit_target = 0.72
 
+        # La serata cresce, oppure resta all'energia richiesta.
+        self.rising = True
+        # Brani suonati in questa serata.
+        self.step = 0
+        # Quanto si canta, ogni 50 ms, nei brani caricati con gli stem.
+        self.voices = {}
+
         self.energy_rank = {}
         self.recent_styles = []
         self.recent_endings = []
@@ -500,6 +519,31 @@ class SmartDJ:
             for index, track_id in enumerate(order)
         }
 
+    def energy_goal(self, tracks):
+        """Energia del prossimo brano, fra quelli che restano da suonare."""
+        if not self.rising or not tracks:
+            return self.energy_target
+
+        levels = sorted(self.energy_of(t) for t in tracks)
+
+        def among(share):
+            return levels[int(
+                max(0.05, min(0.95, share)) * (len(levels) - 1)
+            )]
+
+        if self.step + len(tracks) <= 2 * WAVE or len(tracks) <= WAVE:
+            # Pochi brani: suonando ogni volta uno dei più calmi rimasti si
+            # sale da soli, e i più forti restano per il finale.
+            return among(SHORT_RISE + self.energy_target - 0.55)
+
+        wave, place = divmod(self.step, WAVE)
+        place /= WAVE
+        low, high = RISE
+        # Dopo la prima ondata si riparte da più in alto.
+        low = low if not wave else 0.0
+        climb = 0.5 - 0.5 * math.cos(math.pi * min(1.0, place / 0.75))
+        return among(self.energy_target + low + (high - low) * climb)
+
     def energy_of(self, track):
         return self.energy_rank.get((track or {}).get("id"), 0.5)
 
@@ -507,15 +551,21 @@ class SmartDJ:
     # SCELTA DEL BRANO
     # --------------------------------------------------
 
-    def score_track(self, current, candidate):
+    def score_track(self, current, candidate, goal=None):
         analysis = analysis_of(candidate)
 
         if not analysis:
             return 0.0
 
         bpm = float(analysis.get("bpm") or 0)
-        energy = 1.0 - abs(self.energy_of(candidate) - self.energy_target)
-        score = energy * 0.30
+        level = self.energy_of(candidate)
+        score = 0.30 * (1.0 - abs(
+            level - (self.energy_target if goal is None else goal)
+        ))
+
+        if goal is not None and current is not None:
+            # Si sale un gradino alla volta, senza sbalzi.
+            score -= 0.30 * abs(level - self.energy_of(current))
 
         if self.target_bpm:
             _, distance = match_tempo(self.target_bpm, bpm)
@@ -661,9 +711,10 @@ class SmartDJ:
                 i: available[i] for i in order[:max(1, len(order) // 2)]
             }
 
+        goal = self.energy_goal(list(fresh.values())) if self.rising else None
         ranked = sorted(
             (
-                (self.score_track(current, t) + (
+                (self.score_track(current, t, goal) + (
                     0.06 * self.memory.taste(t["id"]) if self.memory else 0.0
                 ) + (
                     # Con gli stem si possono fare passaggi veri.
@@ -681,6 +732,7 @@ class SmartDJ:
     def mark_played(self, track):
         """Da chiamare quando un brano inizia davvero a suonare."""
         track_id = track["id"]
+        self.step += 1
 
         if track_id in self.queue:
             self.queue.remove(track_id)
@@ -1160,7 +1212,14 @@ class SmartDJ:
 
         return True
 
-    def _find_exit(self, grid, bars, style, earliest, target):
+    @staticmethod
+    def _held(voice, seconds):
+        """Vero se la voce è tenuta attraverso quel punto."""
+        spot = int(seconds * 20)
+        around = voice[max(0, spot - 3):spot + 3]
+        return len(around) == 6 and float(min(around)) > 0.35
+
+    def _find_exit(self, grid, bars, style, earliest, target, voice=None):
         """
         Battuta in cui iniziare a uscire. Finché il brano uscente regge il
         mix deve avere energia; può calare solo dopo il cambio.
@@ -1189,6 +1248,14 @@ class SmartDJ:
             before = min(carried) if carried else 0.0
             after = grid.mean(grid.energy, bar + lead, 8)
             extra = 2.0 * grid.reliable(bar, bars) - 2.0
+
+            if voice is not None and style != "crossfade":
+                # Nel botta e risposta questo brano canta fino in fondo.
+                leaves = 1.0 if style == "call_response" else (
+                    drop_point(style)
+                )
+                if self._held(voice, grid.time(bar + bars * leaves)):
+                    extra -= HELD_COST
 
             if style == "acapella_out":
                 sung = grid.vocals[bar + bars // 4:bar + bars // 2]
@@ -1251,10 +1318,12 @@ class SmartDJ:
         """
         lead = int(bars * SWAP_AT.get(style, 0.0))
         limit = min(int(grid.count * 0.45), grid.last - bars - 16)
+        places = range(0, max(1, limit + 1))
+        # A inizio frase deve cadere il cambio, non l'ingresso nascosto.
         options = [
-            bar for bar in range(0, max(1, limit + 1))
-            if (bar - grid.phrase) % 8 == 0
-            or (lead and (bar + lead - grid.phrase) % 8 == 0)
+            bar for bar in places if (bar + lead - grid.phrase) % 8 == 0
+        ] or [
+            bar for bar in places if (bar - grid.phrase) % 8 == 0
         ] or [0]
 
         def score(bar):
@@ -1402,7 +1471,10 @@ class SmartDJ:
             if immediate:
                 start_bar = max(0, math.ceil(a.position(earliest)))
             else:
-                start_bar = self._find_exit(a, bars, form, earliest, target)
+                start_bar = self._find_exit(
+                    a, bars, form, earliest, target,
+                    self.voices.get(current["id"]) if stems else None
+                )
 
             # Se manca poco alla fine accorcia, mantenendo battute intere.
             room = int((a.duration - a.time(start_bar)) / a.bar)
@@ -1684,6 +1756,7 @@ class SmartDJ:
 
     def reset_history(self):
         self.last_tracks.clear()
+        self.step = 0
         self.recent_styles.clear()
         self.recent_endings.clear()
         self.last_transition_plan = None
