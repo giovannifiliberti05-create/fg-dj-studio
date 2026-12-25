@@ -37,7 +37,7 @@ Calcola circa 150 MB di spazio libero per ogni brano separato.
 
 - **Le due onde in alto** sono i brani nei due deck: viola il deck A, bianco il deck B. La riga al centro è il punto che stai sentendo. Se le tacche combaciano, i brani sono a tempo.
 - **I deck A e B** hanno i pulsanti per spegnere voce, batteria, basso o strumenti (**S** fa sentire solo quella parte), più echo, filtro, velocità e loop.
-- **Il mixer al centro** regola alti, medi, bassi e volumi. Il cursore in basso passa da un deck all'altro.
+- **Il mixer al centro** regola alti, medi, bassi e volumi. Un **clic destro** su una manopola la rimette al centro. Il cursore in basso passa da un deck all'altro.
 - **La barra AUTO DJ** mostra il prossimo brano, la transizione e quanto manca. **MIXA ORA** passa subito al prossimo.
 - **USCITA AUDIO**, in alto a destra, sceglie dove mandare il suono: cuffie, casse o console. Su **Automatica** segue il computer: se cambi uscita o scolleghi le cuffie, la musica continua da sola sull'altra.
 - **In basso** ci sono le schede, a destra la chat.

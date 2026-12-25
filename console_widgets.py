@@ -525,7 +525,7 @@ class JogWheel(QWidget):
 
 
 class Knob(QWidget):
-    """Manopola: si trascina in alto o in basso, doppio clic azzera."""
+    """Manopola: si trascina in alto o in basso, clic destro azzera."""
 
     valueChanged = Signal(int)
 
@@ -537,7 +537,7 @@ class Knob(QWidget):
         self._grab = None
         self.setMinimumSize(46, 50)
         self.setMaximumHeight(64)
-        self.setToolTip(f"{name}: trascina su o giù, doppio clic per 100%")
+        self.setToolTip(f"{name}: trascina su o giù, clic destro per rimetterla al centro")
 
     def sizeHint(self):
         return QSize(46, 54)
@@ -557,7 +557,11 @@ class Knob(QWidget):
             self.valueChanged.emit(value)
 
     def mousePressEvent(self, event):
-        self._grab = (event.position().y(), self.value)
+        if event.button() == Qt.MouseButton.RightButton:
+            self._grab = None
+            self._change(100)
+        elif event.button() == Qt.MouseButton.LeftButton:
+            self._grab = (event.position().y(), self.value)
 
     def mouseMoveEvent(self, event):
         if self._grab:

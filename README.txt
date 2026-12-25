@@ -26,8 +26,8 @@ LA FINESTRA
 - I due deck: stem (premere il nome per spegnere quella parte, S per
   sentire solo quella), echo, filtro, velocita', loop da mezza a 8 battute.
   Un clic sulla miniatura dell'onda sposta la riproduzione.
-- Il mixer al centro: alti, medi, bassi (doppio clic per azzerare), volumi
-  e crossfader.
+- Il mixer al centro: alti, medi, bassi (clic destro per rimetterli al
+  centro), volumi e crossfader.
 - Sotto: AUTO DJ, MIXA ORA, la prossima transizione e il voto.
 - In basso le schede LIBRERIA, SCALETTE, PROVE, AUTO DJ, MASHUP; a destra
   la chat. Il bordo tra schede e chat si trascina.

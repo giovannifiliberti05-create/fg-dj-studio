@@ -39,7 +39,7 @@ Allow about 150 MB of free space for each split song.
 
 - **The two waveforms at the top** are the songs in the two decks: purple is deck A, white is deck B. The line in the middle is what you are hearing now. If the marks line up, the songs are in time.
 - **Decks A and B** have buttons to mute vocals (**VOCE**), drums (**BATTERIA**), bass (**BASSO**) or instruments (**STRUMENTI**). **S** plays only that part. There are also echo, filter, speed and loops.
-- **The mixer in the middle** controls highs, mids, lows and volumes. The slider at the bottom moves from one deck to the other.
+- **The mixer in the middle** controls highs, mids, lows and volumes. **Right-click** a knob to put it back to the centre. The slider at the bottom moves from one deck to the other.
 - **The AUTO DJ bar** shows the next song, the transition and the time left. **MIXA ORA** (Mix now) moves to the next song right away.
 - **USCITA AUDIO** (audio output), top right, chooses where the sound goes: headphones, speakers or console. **Automatica** follows the computer: if you switch output or unplug the headphones, the music carries on by itself on the other one.
 - **At the bottom** are the tabs, with the chat on the right.
