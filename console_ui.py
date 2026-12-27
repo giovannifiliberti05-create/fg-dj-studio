@@ -379,6 +379,7 @@ class ConsoleUI:
         self.tabs.addTab(self._library_page(), "LIBRERIA")
         self.add_page(self.build_setlist_page(), "SCALETTE")
         self.add_page(self.build_set_page(), "PROVE")
+        self.add_page(self.build_history_page(), "STORICO")
         self.add_page(self.build_auto_dj_page(), "AUTO DJ")
         self.add_page(self._mashup_page(), "MASHUP")
 
@@ -777,6 +778,8 @@ class ConsoleUI:
                 )
             else:
                 menu.addSeparator()
+        menu.addSeparator()
+        menu.addMenu(self.stem_menu)
         more.setMenu(menu)
 
         add_to = QPushButton("IN PLAYLIST")

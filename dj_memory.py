@@ -15,7 +15,11 @@ from percorsi import DATA_DIR
 
 MEMORY_FILE = DATA_DIR / "memoria.json"
 MAX_VOTES = 2000
-EMPTY = {"votes": [], "kept": {}, "taste": {}, "notes": [], "orders": []}
+MAX_HISTORY = 200
+EMPTY = {
+    "votes": [], "kept": {}, "taste": {}, "notes": [], "orders": [],
+    "history": []
+}
 
 
 class DJMemory:
@@ -72,6 +76,10 @@ class DJMemory:
     def notes(self):
         return self.data["notes"]
 
+    @property
+    def history(self):
+        return self.data["history"]
+
     # --------------------------------------------------
     # VOTI
     # --------------------------------------------------
@@ -108,6 +116,21 @@ class DJMemory:
 
         self.data["votes"] = votes[-MAX_VOTES:]
         self.save()
+
+    def add_mix(self, plan, titles):
+        """Aggiunge una transizione allo storico, con ciò che serve al voto."""
+        mix = {key: plan[key] for key in (
+            "from_id", "track_id", "style", "bars", "smooth"
+        )}
+        mix.update(
+            start_time=round(float(plan["start_time"]), 2),
+            entry_time=round(float(plan["entry_time"]), 2),
+            titles=titles, when=int(time.time())
+        )
+        self.history.append(mix)
+        del self.history[:-MAX_HISTORY]
+        self.save()
+        return mix
 
     def style_bias(self, first, second):
         """Quanto favorire ogni tecnica tra questi due brani."""

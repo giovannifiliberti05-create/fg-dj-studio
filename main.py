@@ -28,6 +28,7 @@ from sistema import MAC
 from analysis_process import AnalysisCancelled, AnalysisProcess
 from music_library import MusicLibrary
 from live_show import LiveShow
+from mix_history import MixHistory
 from setlists import Setlists
 from smart_dj import Grid, SmartDJ
 from ai_brain import Brain, BrainError
@@ -41,6 +42,7 @@ from versione import VERSION
 from transitions import (
     BLENDS, DEFAULT_STYLES, SHOWS, STEM_ONLY, STYLE_HINTS, STYLES
 )
+from stem_folder import StemFolder
 from stem_separator import SeparationCancelled, StemSeparator
 
 
@@ -101,10 +103,10 @@ class StemWorker(QThread):
     # id del brano, stem (None se annullata o fallita), errore
     finished_separation = Signal(str, object, str)
 
-    def __init__(self, track):
+    def __init__(self, track, folder):
         super().__init__()
         self.track = dict(track)
-        self.separator = StemSeparator()
+        self.separator = StemSeparator(folder)
 
     def run(self):
         track_id = self.track["id"]
@@ -125,7 +127,7 @@ class StemWorker(QThread):
 
 class MainWindow(
     ConsoleUI, UpdateControls, GenreControls, PlaylistControls, Setlists, SetTools, LiveShow,
-    ChatCommands, QMainWindow
+    MixHistory, StemFolder, ChatCommands, QMainWindow
 ):
     # Dai thread del modello AI all'interfaccia.
     ai_checked = Signal()
@@ -154,6 +156,7 @@ class MainWindow(
         self.settings = QSettings(
             str(DATA_DIR / "impostazioni.ini"), QSettings.Format.IniFormat
         )
+        self.setup_stem_folder()
         self.engine = AudioEngine(
             output=str(self.settings.value("uscita_audio", "") or "") or None
         )
@@ -565,7 +568,9 @@ class MainWindow(
         missing = [
             t for t in self.library.get_all_tracks()
             if not self.library.is_playable(t)
+            and not self.library.stems_offline(t["id"])
         ]
+        self.report_stem_folder()
         outdated = self.library.get_unanalyzed_tracks()
 
         if missing:
@@ -1143,6 +1148,7 @@ class MainWindow(
             and track["id"] not in self.stem_failed
             and not self.library.has_stems(track["id"])
             and Path(track["path"]).is_file()
+            and self.stems_possible(track["id"])
         ):
             self.queue_stems(track, first)
 
@@ -1191,6 +1197,7 @@ class MainWindow(
             if not self.library.has_stems(t["id"])
             and t["id"] not in self.stem_failed
             and self.library.is_playable(t)
+            and self.stems_possible(t["id"])
         ]
 
         for track in missing:
@@ -1223,8 +1230,18 @@ class MainWindow(
 
     def start_next_stems(self):
         """Avvia la prossima separazione in coda, se non ce n'è una."""
-        if self.stem_worker:
+        if self.stem_worker or self.stem_mover:
             return False
+        if self.start_move():
+            return True
+        if self.stem_queue and not self.stem_folder_ready():
+            # Disco scollegato: si suona e si analizza senza stem.
+            waiting, self.stem_queue = self.stem_queue, []
+            self.report_stem_folder()
+
+            for track in map(self.library.get_track, waiting):
+                if track:
+                    self.auto_analyze(track)
 
         while self.stem_queue:
             track = self.library.get_track(self.stem_queue.pop(0))
@@ -1232,7 +1249,7 @@ class MainWindow(
             if not track or self.library.has_stems(track["id"]):
                 continue
 
-            self.stem_worker = StemWorker(track)
+            self.stem_worker = StemWorker(track, self.stem_root)
             self.stem_worker.progress.connect(self.on_stem_progress)
             self.stem_worker.finished_separation.connect(
                 self.on_stems_separated
@@ -1253,7 +1270,12 @@ class MainWindow(
         return False
 
     def update_stem_progress(self):
-        self.stem_progress.setVisible(self.stem_worker is not None)
+        self.stem_progress.setVisible(
+            bool(self.stem_worker or self.stem_mover)
+        )
+
+        if self.stem_mover:
+            self.stem_progress.setFormat("Sposto gli stem: %p%")
 
         if self.stem_worker:
             title = self.progress_title(self.stem_worker.track["title"])
@@ -1875,6 +1897,7 @@ class MainWindow(
                 self.smart_dj.transition_started(plan)
                 self.last_mix = plan
                 self.set_history.append(plan)
+                self.remember_mix(plan)
                 self.show_vote()
                 self.status_label.setText("● TRANSIZIONE IN CORSO")
                 self.say(self.smart_dj.explain_transition(plan))
@@ -2217,6 +2240,8 @@ class MainWindow(
             if worker and worker.isRunning():
                 worker.quit()
                 worker.wait()
+
+        self.close_stem_folder()
 
         try:
             self.engine.stop_all()

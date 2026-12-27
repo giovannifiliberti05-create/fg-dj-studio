@@ -31,7 +31,7 @@ Everything happens on your PC: your songs are not uploaded anywhere.
 2. Wait until the **STATO** (Status) column says **pronto** (ready). It takes about 1-2 minutes per song, depending on your PC. You can already listen while the app works.
 3. Press **AUTO DJ**.
 
-Allow about 150 MB of free space for each split song.
+Allow about 150 MB of free space for each split song. To use another folder or drive: **AGGIUNGI** (Add), then **Cartella degli stem** (Stem folder). The app can also move the existing stems there.
 
 ## The window
 
@@ -107,7 +107,7 @@ Commands work right away. To **chat freely** you need a free AI model: close the
 
 In the **PROVE** (Try out) tab choose two songs and press **ASCOLTA** (Listen) to hear only the transition. **UN'ALTRA** (Another) suggests a different one, **TIENI** (Keep) saves it. The music stops during the preview, so don't use it in front of an audience.
 
-Rate transitions with 👍 and 👎: the DJ will use the ones you like more often.
+Rate transitions with 👍 and 👎: the DJ will use the ones you like more often. The **STORICO** (History) tab keeps the last 200, so you can rate them later too.
 
 ## Mashups and remixes
 
@@ -133,5 +133,6 @@ You can choose the songs in the chat: `voce di TITLE sulla base di TITLE` (vocal
 | There is no sound | press **USCITA AUDIO** and choose your speakers or headphones |
 | Transitions are very simple | the stems are not ready yet, wait for them to finish |
 | A song says "file perso" (file missing) | the file was moved or deleted: add it again |
+| The stem folder is not found | reconnect the drive and reopen the app, or choose another folder |
 | The chat only understands commands | install the AI chat from the Start menu |
 | A song is never overlapped | its tempo is not steady (live drums, for example), so the DJ uses a hard cut |

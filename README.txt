@@ -29,8 +29,8 @@ LA FINESTRA
 - Il mixer al centro: alti, medi, bassi (clic destro per rimetterli al
   centro), volumi e crossfader.
 - Sotto: AUTO DJ, MIXA ORA, la prossima transizione e il voto.
-- In basso le schede LIBRERIA, SCALETTE, PROVE, AUTO DJ, MASHUP; a destra
-  la chat. Il bordo tra schede e chat si trascina.
+- In basso le schede LIBRERIA, SCALETTE, PROVE, STORICO, AUTO DJ, MASHUP; a
+  destra la chat. Il bordo tra schede e chat si trascina.
 - In libreria un doppio clic carica il brano nel deck libero; un clic sulle
   intestazioni ordina. "Dopo questo" dice come il brano si lega a quello
   che suona: insieme (a tempo), graduale (con cambio di tempo), stacco.
@@ -48,6 +48,11 @@ subito e il deck passa agli stem da solo quando sono pronti.
   Finche' mancano gli stem le transizioni sono piu' semplici.
 - Si disattiva con la casella nella scheda LIBRERIA. I brani vengono
   comunque analizzati, ma senza stem.
+- Dove si salvano: LIBRERIA > AGGIUNGI > Cartella degli stem. Si puo'
+  scegliere un'altra cartella o un altro disco e spostare li' quelli gia'
+  fatti; intanto si puo' suonare. Se il disco e' scollegato quei brani
+  suonano dal file originale, senza stem, finche' non torna. Disinstallando l'app una cartella
+  scelta da te non viene cancellata.
 
 TRANSIZIONI
 Il DJ allinea i beat, esce ed entra all'inizio delle frasi musicali e
@@ -177,6 +182,8 @@ FILE
 - song_rows.py     elenchi di brani con pulsanti e trascinamento
 - setlists.py      scalette salvate, avvio e fermo
 - set_tools.py      scaletta, prove, voti
+- mix_history.py    storico delle transizioni
+- stem_folder.py    cartella degli stem e spostamento
 - console_ui.py     la finestra
 - console_widgets.py onde, piatti, manopole, livelli, elenco dei brani
 - theme.py          colori e stile
@@ -187,6 +194,8 @@ VOTI, PROVE, SCALETTA E MEMORIA
 - Voto: pollice su o giu' durante o dopo una transizione (o in chat "bella
   transizione", "non mi e' piaciuta"). Il DJ usa di piu' le tecniche votate
   bene e cambia quelle votate male, sia in generale sia per quei due brani.
+- Storico (scheda STORICO): le ultime 200 transizioni, anche dei giorni
+  prima, da votare quando si vuole.
 - Prova: in PROVE si ascolta un passaggio tra due brani, si
   chiede un'altra versione, si tiene quella giusta. In chat: "fammi sentire
   la transizione tra X e Y". La musica si ferma e riprende da dov'era.

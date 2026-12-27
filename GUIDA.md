@@ -29,7 +29,7 @@ Tutto avviene sul tuo PC: le canzoni non vengono caricate da nessuna parte.
 2. Aspetta che nella colonna **STATO** compaia **pronto**. Servono circa 1-2 minuti a brano, dipende dal PC. Puoi già ascoltare mentre l'app lavora.
 3. Premi **AUTO DJ**.
 
-Calcola circa 150 MB di spazio libero per ogni brano separato.
+Calcola circa 150 MB di spazio libero per ogni brano separato. Per usare un'altra cartella o un altro disco: **AGGIUNGI**, poi **Cartella degli stem**. L'app può spostare lì anche gli stem già fatti.
 
 ## La finestra
 
@@ -105,7 +105,7 @@ I comandi funzionano subito. Per **conversare liberamente** serve un modello AI 
 
 Nella scheda **PROVE** scegli due brani e premi **ASCOLTA** per sentire solo il passaggio. **UN'ALTRA** ne propone uno diverso, **TIENI** lo salva. La musica in corso si ferma durante la prova: non usarla davanti al pubblico.
 
-Con 👍 e 👎 voti le transizioni: il DJ userà di più quelle che ti piacciono.
+Con 👍 e 👎 voti le transizioni: il DJ userà di più quelle che ti piacciono. Nella scheda **STORICO** trovi le ultime 200 e puoi votarle anche dopo.
 
 ## Mashup e remix
 
@@ -131,5 +131,6 @@ In chat puoi scegliere tu i brani: `voce di TITOLO sulla base di TITOLO`.
 | Non si sente niente | premi **USCITA AUDIO** e scegli le tue casse o cuffie |
 | Le transizioni sono semplici | gli stem non sono ancora pronti, aspetta che finisca |
 | Un brano dice «file perso» | il file è stato spostato o cancellato: aggiungilo di nuovo |
+| Non trova la cartella degli stem | ricollega il disco e riapri l'app, oppure scegli un'altra cartella |
 | La chat capisce solo i comandi | installa la chat AI dal menu Start |
 | Un brano non viene sovrapposto | il suo tempo non è costante (per esempio batteria dal vivo): il DJ fa un cambio netto |

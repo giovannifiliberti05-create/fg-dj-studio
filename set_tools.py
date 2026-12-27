@@ -676,10 +676,13 @@ class SetTools:
             button.setEnabled(self.last_mix is not None)
             button.setChecked(key == value)
 
-    def cmd_vote(self, value, note=""):
+        self.show_history_votes()
+
+    def cmd_vote(self, value, note="", plan=None):
+        """plan: un passaggio dello storico; altrimenti quello attuale."""
         # In anteprima si vota ciò che si sta ascoltando.
         trying = self.trial and self.trial["state"] == "playing"
-        plan = self.trial["plan"] if trying else self.last_mix
+        plan = plan or (self.trial["plan"] if trying else self.last_mix)
 
         if not plan:
             return "Non c'è ancora stata nessuna transizione da votare."

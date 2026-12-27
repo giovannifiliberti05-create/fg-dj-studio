@@ -29,6 +29,7 @@ STEM_NAMES = (
     "bass",
     "other"
 )
+STEM_FOLDER = "separated_stems"
 
 
 
@@ -37,6 +38,8 @@ class MusicLibrary:
     def __init__(self, database_path=DATA_DIR / "music_library.json"):
         self.database_path = Path(database_path)
         self._stem_cache = {}
+        # Cartelle degli stem: la prima è quella dove si salvano i nuovi.
+        self.stem_roots = [(DATA_DIR / STEM_FOLDER).resolve()]
 
         self.tracks = {}
         # id -> {"name", "parent" (id o None), "tracks" (elenco di id)}
@@ -404,6 +407,74 @@ class MusicLibrary:
 
         return True
 
+    def use_stem_roots(self, roots):
+        """La prima diventa quella attuale; le altre restano conosciute."""
+        self.stem_roots = list(dict.fromkeys(
+            [Path(root).resolve() for root in roots]
+            + [(DATA_DIR / STEM_FOLDER).resolve()]
+        ))
+        self._stem_cache.clear()
+
+    def _stored_in(self, track_id, root):
+        """Vero se in libreria c'è scritto che i suoi stem stanno lì."""
+        stems = (self.tracks.get(track_id) or {}).get("stems")
+        return isinstance(stems, dict) and any(
+            path and root in Path(path).parents for path in stems.values()
+        )
+
+    def uses_stem_root(self, root):
+        return any(self._stored_in(i, root) for i in self.tracks)
+
+    def stems_offline(self, track_id):
+        """Gli stem ci sono, ma su un disco che ora non è collegato."""
+        return not self.has_stems(track_id) and any(
+            self._stored_in(track_id, root)
+            for root in self.stem_roots if not root.is_dir()
+        )
+
+    def stems_to_move(self, here=None):
+        """
+        Per ogni brano con gli stem in un'altra cartella dell'app:
+        {file attuale: file nella cartella "here"}.
+        """
+        here = here or self.stem_roots[0]
+        others = [root for root in self.stem_roots if root != here]
+        moves, seen = [], set()
+
+        for track_id in self.tracks:
+            pairs = {}
+
+            for path in map(Path, (self.get_stems(track_id) or {}).values()):
+                root = next((r for r in others if r in path.parents), None)
+                if root and path not in seen:
+                    pairs[path] = here / path.relative_to(root)
+
+            if pairs:
+                seen |= set(pairs)
+                moves.append(pairs)
+
+        return moves
+
+    def stems_moved(self, moved):
+        """Segna i percorsi nuovi; restituisce i file che non usa nessuno."""
+        used = set()
+
+        for track_id, track in self.tracks.items():
+            stems = {
+                name: moved.get(Path(path), Path(path))
+                for name, path in (self.get_stems(track_id) or {}).items()
+            }
+            used |= set(stems.values())
+
+            if any(path in moved for path in map(
+                Path, (self.get_stems(track_id) or {}).values()
+            )):
+                track["stems"] = {n: str(p) for n, p in stems.items()}
+                self._stem_cache.pop(track_id, None)
+
+        self.save_database()
+        return set(moved.values()) - used
+
     def get_stems(self, track_id):
         track = self.tracks.get(track_id)
 
@@ -433,13 +504,16 @@ class MusicLibrary:
                 # stessi stem dentro la cartella attuale del programma.
                 parts = PureWindowsPath(stems[name]).parts
 
-                if "separated_stems" not in parts:
+                if STEM_FOLDER not in parts:
                     return None
 
-                index = parts.index("separated_stems")
-                path = DATA_DIR.joinpath(*parts[index:])
+                inside = parts[parts.index(STEM_FOLDER) + 1:]
+                path = next((
+                    root.joinpath(*inside) for root in self.stem_roots
+                    if root.joinpath(*inside).is_file()
+                ), None)
 
-                if not path.is_file():
+                if not path:
                     return None
 
             found[name] = str(path)
@@ -689,11 +763,11 @@ class MusicLibrary:
 
     def stem_files(self, track_ids):
         """
-        File degli stem di questi brani, solo quelli nella cartella del
+        File degli stem di questi brani, solo quelli nelle cartelle del
         programma e che nessun altro brano sta usando.
         """
         chosen = set(track_ids)
-        root = (DATA_DIR / "separated_stems").resolve()
+        roots = set(self.stem_roots)
         files, used = set(), set()
 
         for track_id in self.tracks:
@@ -702,16 +776,15 @@ class MusicLibrary:
                 for path in (self.get_stems(track_id) or {}).values()
             }
             if track_id in chosen:
-                files |= {path for path in paths if root in path.parents}
+                files |= {path for path in paths if roots & set(path.parents)}
             else:
                 used |= paths
 
         return files - used
 
-    @staticmethod
-    def delete_stem_files(files):
+    def delete_stem_files(self, files):
         """Cancella gli stem e le cartelle rimaste vuote; quanti falliti."""
-        root = (DATA_DIR / "separated_stems").resolve()
+        roots = set(self.stem_roots)
         failed = 0
 
         for path in files:
@@ -723,7 +796,7 @@ class MusicLibrary:
                 failed += 1
 
         for folder in {path.parent for path in files}:
-            while root in folder.parents:
+            while roots & set(folder.parents):
                 try:
                     folder.rmdir()
                 except OSError:
